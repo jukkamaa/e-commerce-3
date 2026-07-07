@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { getCurrentUser, User } from '@/lib/auth';
+import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import api from '@/lib/api';
 import { Product, Category, Order, Review, User as FrontendUser } from '@/types';
@@ -9,7 +9,7 @@ import { Product, Category, Order, Review, User as FrontendUser } from '@/types'
 type Tab = 'products' | 'upload' | 'orders' | 'users' | 'reviews';
 
 export default function DashboardPage() {
-  const [adminUser, setAdminUser] = useState<User | null>(null);
+  const { user, isLoading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<Tab>('products');
   const router = useRouter();
 
@@ -47,31 +47,31 @@ export default function DashboardPage() {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const adminUser = user && user.role === 'admin' ? user : null;
+
   // Authenticate user is admin
   useEffect(() => {
-    const checkAdmin = async () => {
-      const u = getCurrentUser();
-      if (!u) {
-        router.replace('/login');
-        return;
-      }
-      if (u.role !== 'admin') {
-        setLoading(false);
-        return;
-      }
-      setAdminUser(u);
+    if (authLoading) return;
+
+    if (!user) {
+      router.replace('/login');
+      return;
+    }
+
+    if (user.role !== 'admin') {
       setLoading(false);
-      
-      // Load initial tab data
-      fetchProducts();
-      fetchCategories();
-    };
-    checkAdmin();
-  }, [router]);
+      return;
+    }
+
+    setLoading(false);
+    // Load initial tab data
+    fetchProducts();
+    fetchCategories();
+  }, [user, authLoading, router]);
 
   // Tab switcher calls
   useEffect(() => {
-    if (!adminUser) return;
+    if (authLoading || !adminUser) return;
     setErrorMsg('');
     setSuccessMsg('');
 
