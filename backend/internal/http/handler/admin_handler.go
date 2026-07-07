@@ -344,3 +344,15 @@ func (h *AdminHandler) ShowReview(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{"message": "review shown successfully"})
 }
+
+// ListAllReviews handles GET `/api/v1/admin/reviews`.
+func (h *AdminHandler) ListAllReviews(c *gin.Context) {
+	ctx := buildRequestContext(c)
+	reviews, err := h.svc.ListAllReviews(ctx)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, reviews)
+}
+

@@ -13,6 +13,8 @@ interface CartContextType {
     updateItem: (itemId: string, qty: number) => Promise<void>;
     removeItem: (itemId: string) => Promise<void>;
     clearCartLocal: () => void;
+    isDrawerOpen: boolean;
+    setIsDrawerOpen: (open: boolean) => void;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -21,6 +23,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const { user } = useAuth();
     const [cart, setCart] = useState<Cart | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
     const fetchCart = useCallback(async () => {
         try {
@@ -43,6 +46,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         try {
             const { data } = await api.post('/cart/items', { product_id: productId, qty });
             setCart(data);
+            setIsDrawerOpen(true); // Auto-open drawer when adding item
         } finally {
             setIsLoading(false);
         }
@@ -73,7 +77,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     };
 
     return (
-        <CartContext.Provider value={{ cart, isLoading, fetchCart, addItem, updateItem, removeItem, clearCartLocal }}>
+        <CartContext.Provider value={{ cart, isLoading, fetchCart, addItem, updateItem, removeItem, clearCartLocal, isDrawerOpen, setIsDrawerOpen }}>
             {children}
         </CartContext.Provider>
     );

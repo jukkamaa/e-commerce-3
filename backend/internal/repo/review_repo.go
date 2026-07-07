@@ -152,3 +152,44 @@ func (r *ReviewRepo) UpdateHidden(ctx context.Context, reviewID string, isHidden
 	return nil
 }
 
+// ListAll retrieves all reviews in the system, including hidden ones, for administrative moderation.
+func (r *ReviewRepo) ListAll(ctx context.Context) ([]domain.Review, error) {
+	query := `
+		SELECT 
+			r.id, r.product_id, r.user_id, COALESCE(u.email, 'anonymous') as user_email, 
+			r.rating, COALESCE(r.title, '') as title, COALESCE(r.body, '') as body, r.is_hidden,
+			r.created_at,
+			(SELECT COUNT(*) FROM review_votes rv WHERE rv.review_id = r.id AND rv.is_helpful = true) as helpful_count
+		FROM reviews r
+		LEFT JOIN users u ON r.user_id = u.id
+		ORDER BY r.created_at DESC
+	`
+
+	rows, err := r.pool.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query all reviews: %w", err)
+	}
+	defer rows.Close()
+
+	var reviews []domain.Review
+	for rows.Next() {
+		var rev domain.Review
+		err := rows.Scan(
+			&rev.ID, &rev.ProductID, &rev.UserID, &rev.UserEmail,
+			&rev.Rating, &rev.Title, &rev.Body, &rev.IsHidden,
+			&rev.CreatedAt, &rev.HelpfulCount,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan review: %w", err)
+		}
+		reviews = append(reviews, rev)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	return reviews, nil
+}
+
+

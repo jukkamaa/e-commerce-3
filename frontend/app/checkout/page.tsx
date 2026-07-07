@@ -43,6 +43,18 @@ export default function CheckoutPage() {
     const [phone, setPhone] = useState("");
     const [addressErrors, setAddressErrors] = useState<Record<string, string>>({});
 
+    // Billing address fields
+    const [differentBilling, setDifferentBilling] = useState(false);
+    const [billingFullName, setBillingFullName] = useState("");
+    const [billingLine1, setBillingLine1] = useState("");
+    const [billingLine2, setBillingLine2] = useState("");
+    const [billingCity, setBillingCity] = useState("");
+    const [billingRegion, setBillingRegion] = useState("");
+    const [billingPostalCode, setBillingPostalCode] = useState("");
+    const [billingCountry, setBillingCountry] = useState("FI");
+    const [billingPhone, setBillingPhone] = useState("");
+    const [billingAddressErrors, setBillingAddressErrors] = useState<Record<string, string>>({});
+
     // Shipping Method Step state
     const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
     const { clearCartLocal } = useCart();
@@ -90,10 +102,18 @@ export default function CheckoutPage() {
                 setShippingLoading(true);
                 try {
                     const { data } = await api.get("/shipping-methods");
-                    const methods = data.items || [];
-                    setShippingMethods(methods);
-                    if (methods.length > 0 && !selectedMethod) {
-                        setSelectedMethod(methods[0]);
+                    const methods: ShippingMethod[] = data.items || [];
+                    const uniqueMethods: ShippingMethod[] = [];
+                    const namesSeen = new Set<string>();
+                    for (const m of methods) {
+                        if (!namesSeen.has(m.name)) {
+                            namesSeen.add(m.name);
+                            uniqueMethods.push(m);
+                        }
+                    }
+                    setShippingMethods(uniqueMethods);
+                    if (uniqueMethods.length > 0 && !selectedMethod) {
+                        setSelectedMethod(uniqueMethods[0]);
                     }
                 } catch (err) {
                     console.error("Failed to load shipping methods:", err);
@@ -140,14 +160,16 @@ export default function CheckoutPage() {
 
     const validateAddress = () => {
         const errors: Record<string, string> = {};
+        const bErrors: Record<string, string> = {};
         setAddressErrors({});
+        setBillingAddressErrors({});
 
+        // Shipping validation
         if (!fullName.trim()) errors.fullName = "Full Name is required.";
         if (!line1.trim()) errors.line1 = "Address Line 1 is required.";
         if (!city.trim()) errors.city = "City is required.";
         if (!postalCode.trim()) errors.postalCode = "Postal code is required.";
 
-        // Country specific postal code check
         const c = country.toUpperCase();
         if (c === "FI" || c === "DE") {
             if (!/^\d{5}$/.test(postalCode.trim())) {
@@ -163,7 +185,6 @@ export default function CheckoutPage() {
             }
         }
 
-        // Phone check
         if (phone.trim()) {
             if (!/^\+?[0-9\s\-\(\)]+$/.test(phone.trim())) {
                 errors.phone = "Phone number contains invalid format characters.";
@@ -175,8 +196,43 @@ export default function CheckoutPage() {
             }
         }
 
+        // Billing validation if different
+        if (differentBilling) {
+            if (!billingFullName.trim()) bErrors.fullName = "Full Name is required.";
+            if (!billingLine1.trim()) bErrors.line1 = "Address Line 1 is required.";
+            if (!billingCity.trim()) bErrors.city = "City is required.";
+            if (!billingPostalCode.trim()) bErrors.postalCode = "Postal code is required.";
+
+            const bc = billingCountry.toUpperCase();
+            if (bc === "FI" || bc === "DE") {
+                if (!/^\d{5}$/.test(billingPostalCode.trim())) {
+                    bErrors.postalCode = "Postal code must be exactly 5 digits for FI/DE.";
+                }
+            } else if (bc === "US") {
+                if (!/^\d{5}(-\d{4})?$/.test(billingPostalCode.trim())) {
+                    bErrors.postalCode = "Postal code must match US zip format (e.g. 12345 or 12345-6789).";
+                }
+            } else {
+                if (!/^[a-zA-Z0-9\s\-]{3,10}$/.test(billingPostalCode.trim())) {
+                    bErrors.postalCode = "Postal code must be alphanumeric (3-10 characters).";
+                }
+            }
+
+            if (billingPhone.trim()) {
+                if (!/^\+?[0-9\s\-\(\)]+$/.test(billingPhone.trim())) {
+                    bErrors.phone = "Phone number contains invalid format characters.";
+                } else {
+                    const digits = billingPhone.replace(/\D/g, "").length;
+                    if (digits < 5 || digits > 15) {
+                        bErrors.phone = "Phone number must have between 5 and 15 digits.";
+                    }
+                }
+            }
+        }
+
         setAddressErrors(errors);
-        return Object.keys(errors).length === 0;
+        setBillingAddressErrors(bErrors);
+        return Object.keys(errors).length === 0 && Object.keys(bErrors).length === 0;
     };
 
     // Stage Navigations
@@ -445,6 +501,122 @@ export default function CheckoutPage() {
                                         </select>
                                     </div>
                                 </div>
+
+                                {/* Billing Address Toggle option */}
+                                <div className="mt-6 border-t border-gray-150 pt-4">
+                                    <label className="flex items-center space-x-2.5 cursor-pointer select-none">
+                                        <input
+                                            type="checkbox"
+                                            checked={differentBilling}
+                                            onChange={(e) => setDifferentBilling(e.target.checked)}
+                                            className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                        />
+                                        <span className="text-sm font-semibold text-gray-700">Billing address is different from shipping address</span>
+                                    </label>
+                                </div>
+
+                                {/* Billing Address Subform */}
+                                {differentBilling && (
+                                    <div className="mt-6 border-t border-gray-150 pt-6 space-y-4 animate-fadeIn">
+                                        <h3 className="text-sm font-bold text-gray-900">Billing Address Details</h3>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Full Name *</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={billingFullName}
+                                                    onChange={(e) => setBillingFullName(e.target.value)}
+                                                    placeholder="Jane Doe"
+                                                    className="w-full rounded-md border-gray-300 py-1.5 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                                                />
+                                                {billingAddressErrors.fullName && <p className="text-red-600 text-2xs font-semibold mt-0.5">{billingAddressErrors.fullName}</p>}
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Phone Number</label>
+                                                <input
+                                                    type="text"
+                                                    value={billingPhone}
+                                                    onChange={(e) => setBillingPhone(e.target.value)}
+                                                    placeholder="+358 40 1234567"
+                                                    className="w-full rounded-md border-gray-300 py-1.5 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                                                />
+                                                {billingAddressErrors.phone && <p className="text-red-600 text-2xs font-semibold mt-0.5">{billingAddressErrors.phone}</p>}
+                                            </div>
+                                            <div className="sm:col-span-2">
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Address Line 1 *</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={billingLine1}
+                                                    onChange={(e) => setBillingLine1(e.target.value)}
+                                                    placeholder="Street 1"
+                                                    className="w-full rounded-md border-gray-300 py-1.5 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                                                />
+                                                {billingAddressErrors.line1 && <p className="text-red-600 text-2xs font-semibold mt-0.5">{billingAddressErrors.line1}</p>}
+                                            </div>
+                                            <div className="sm:col-span-2">
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Address Line 2</label>
+                                                <input
+                                                    type="text"
+                                                    value={billingLine2}
+                                                    onChange={(e) => setBillingLine2(e.target.value)}
+                                                    placeholder="Apt, Floor"
+                                                    className="w-full rounded-md border-gray-300 py-1.5 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">City *</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={billingCity}
+                                                    onChange={(e) => setBillingCity(e.target.value)}
+                                                    placeholder="Helsinki"
+                                                    className="w-full rounded-md border-gray-300 py-1.5 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                                                />
+                                                {billingAddressErrors.city && <p className="text-red-600 text-2xs font-semibold mt-0.5">{billingAddressErrors.city}</p>}
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Region / State</label>
+                                                <input
+                                                    type="text"
+                                                    value={billingRegion}
+                                                    onChange={(e) => setBillingRegion(e.target.value)}
+                                                    placeholder="Uusimaa"
+                                                    className="w-full rounded-md border-gray-300 py-1.5 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                                                />
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Postal Code *</label>
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    value={billingPostalCode}
+                                                    onChange={(e) => setBillingPostalCode(e.target.value)}
+                                                    placeholder="00100"
+                                                    className="w-full rounded-md border-gray-300 py-1.5 px-3 text-sm focus:border-blue-500 focus:ring-blue-500"
+                                                />
+                                                {billingAddressErrors.postalCode && <p className="text-red-600 text-2xs font-semibold mt-0.5">{billingAddressErrors.postalCode}</p>}
+                                            </div>
+                                            <div>
+                                                <label className="block text-xs font-semibold text-gray-600 mb-1">Country *</label>
+                                                <select
+                                                    value={billingCountry}
+                                                    onChange={(e) => setBillingCountry(e.target.value)}
+                                                    className="w-full rounded-md border-gray-300 py-1.5 px-3 text-sm focus:border-blue-500 focus:ring-blue-500 bg-white"
+                                                >
+                                                    <option value="FI">Finland (FI)</option>
+                                                    <option value="DE">Germany (DE)</option>
+                                                    <option value="US">United States (US)</option>
+                                                    <option value="SE">Sweden (SE)</option>
+                                                    <option value="NO">Norway (NO)</option>
+                                                    <option value="GB">United Kingdom (GB)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -592,6 +764,15 @@ export default function CheckoutPage() {
                                             clearCartLocal={clearCartLocal}
                                             setPaymentSuccess={setPaymentSuccess}
                                             setCreatedOrderId={setCreatedOrderId}
+                                            differentBilling={differentBilling}
+                                            billingFullName={billingFullName}
+                                            billingLine1={billingLine1}
+                                            billingLine2={billingLine2}
+                                            billingCity={billingCity}
+                                            billingRegion={billingRegion}
+                                            billingPostalCode={billingPostalCode}
+                                            billingCountry={billingCountry}
+                                            billingPhone={billingPhone}
                                         />
                                     </Elements>
                                 </div>
@@ -721,6 +902,15 @@ interface StripePaymentFormProps {
     clearCartLocal: () => void;
     setPaymentSuccess: (val: boolean) => void;
     setCreatedOrderId: (val: string) => void;
+    differentBilling: boolean;
+    billingFullName: string;
+    billingLine1: string;
+    billingLine2: string;
+    billingCity: string;
+    billingRegion: string;
+    billingPostalCode: string;
+    billingCountry: string;
+    billingPhone: string;
 }
 
 function StripePaymentForm({
@@ -737,7 +927,16 @@ function StripePaymentForm({
     selectedMethod,
     clearCartLocal,
     setPaymentSuccess,
-    setCreatedOrderId
+    setCreatedOrderId,
+    differentBilling,
+    billingFullName,
+    billingLine1,
+    billingLine2,
+    billingCity,
+    billingRegion,
+    billingPostalCode,
+    billingCountry,
+    billingPhone
 }: StripePaymentFormProps) {
     const stripe = useStripe();
     const elements = useElements();
@@ -785,7 +984,16 @@ function StripePaymentForm({
                     country: country,
                     phone: phone || undefined
                 },
-                billing_address: {
+                billing_address: differentBilling ? {
+                    full_name: billingFullName,
+                    line1: billingLine1,
+                    line2: billingLine2 || undefined,
+                    city: billingCity,
+                    region: billingRegion || undefined,
+                    postal_code: billingPostalCode,
+                    country: billingCountry,
+                    phone: billingPhone || undefined
+                } : {
                     full_name: fullName,
                     line1: line1,
                     line2: line2 || undefined,

@@ -112,4 +112,22 @@ export interface Review {
     body: string;
     helpful_count: number;
     created_at: string;
+    is_hidden?: boolean;
+}
+
+// Order represents an order placed by a customer
+export interface Order {
+    id: string;
+    user_id?: string;
+    email: string;
+    guest_email?: string;
+    status: string;
+    currency: string;
+    subtotal: string;
+    shipping_total: string;
+    tax_total: string;
+    total_price: string; // matches backend response grand_total mapping or custom price
+    grand_total: string;
+    created_at: string;
+    updated_at: string;
 }
