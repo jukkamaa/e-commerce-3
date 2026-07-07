@@ -8,6 +8,7 @@ import { Product } from '@/types';
 import AddToCartButton from '@/components/AddToCartButton';
 import StarRating from '@/components/StarRating';
 import ProductReviews from '@/components/ProductReviews';
+import ProductImageGallery from '@/components/ProductImageGallery';
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -34,14 +35,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   return (
     <div className="max-w-7xl mx-auto px-4 py-10">
       <div className="lg:grid lg:grid-cols-2 lg:gap-x-8">
-        {/* Product Images */}
-        <div className="aspect-square rounded-lg bg-gray-100 overflow-hidden">
-          <img
-            src={product.images?.[0]?.url || '/mockups/placeholder-product.webp'}
-            alt={product.name}
-            className="h-full w-full object-cover object-center"
-          />
-        </div>
+        {/* Product Images Gallery */}
+        <ProductImageGallery images={product.images} name={product.name} />
 
         {/* Product Info */}
         <div className="mt-10 px-4 sm:px-0 sm:mt-16 lg:mt-0">

@@ -78,6 +78,7 @@ function FilterSidebarContent({ categories, brands }: FilterSidebarProps) {
             onChange={(e) => setMinPrice(e.target.value)}
             onBlur={() => updateFilters('min_price', minPrice)}
             className="w-full border p-2 text-sm rounded focus:ring-blue-500 focus:border-blue-500"
+            aria-label="Minimum price filter"
           />
           <span className="text-gray-500">-</span>
           <input
@@ -87,7 +88,28 @@ function FilterSidebarContent({ categories, brands }: FilterSidebarProps) {
             onChange={(e) => setMaxPrice(e.target.value)}
             onBlur={() => updateFilters('max_price', maxPrice)}
             className="w-full border p-2 text-sm rounded focus:ring-blue-500 focus:border-blue-500"
+            aria-label="Maximum price filter"
           />
+        </div>
+        <div className="mt-3">
+          <label htmlFor="price-slider" className="sr-only">Max Price Range Slider</label>
+          <input
+            id="price-slider"
+            type="range"
+            min="0"
+            max="1500"
+            step="10"
+            value={maxPrice || '1500'}
+            onChange={(e) => {
+              setMaxPrice(e.target.value);
+              updateFilters('max_price', e.target.value);
+            }}
+            className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <div className="flex justify-between text-2xs text-gray-400 mt-1 font-semibold">
+            <span>€0</span>
+            <span>Max: €1500+</span>
+          </div>
         </div>
       </div>
 

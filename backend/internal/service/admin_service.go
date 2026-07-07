@@ -267,6 +267,12 @@ func (s *AdminService) ListUsers(ctx context.Context) ([]domain.User, error) {
 	return s.userRepo.List(ctx)
 }
 
+// ListAllReviews lists all reviews in the system for administrative moderation.
+func (s *AdminService) ListAllReviews(ctx context.Context) ([]domain.Review, error) {
+	return s.reviewRepo.ListAll(ctx)
+}
+
+
 // BulkUpload parses rows in a loop inside admin_service.go, executes transaction inserts, and logs action BULK_UPLOAD.
 func (s *AdminService) BulkUpload(ctx context.Context, adminUserID string, format string, r io.Reader) error {
 	var products []domain.Product
