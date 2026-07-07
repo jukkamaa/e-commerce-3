@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import api from '@/lib/api';
 import { Product, Category, Order, Review, User as FrontendUser } from '@/types';
 
@@ -662,7 +663,13 @@ export default function DashboardPage() {
                         </div>
                         <h4 className="text-sm font-bold text-gray-950 truncate">{r.title}</h4>
                         <p className="text-xs text-gray-600 leading-relaxed font-medium">{r.body}</p>
-                        <p className="text-[10px] text-gray-400">Community helpfulness index: {r.helpful_count || 0}</p>
+                        <div className="flex items-center space-x-3 text-[10px] text-gray-400 font-semibold mt-1">
+                          <span>Community helpfulness: {r.helpful_count || 0}</span>
+                          <span>•</span>
+                          <Link href={`/products/${r.product_id}`} target="_blank" className="text-blue-600 hover:underline">
+                            View Product Page &rarr;
+                          </Link>
+                        </div>
                       </div>
 
                       <div className="flex-shrink-0 flex items-center space-x-3 self-center">
