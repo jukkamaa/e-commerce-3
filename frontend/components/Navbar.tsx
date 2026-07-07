@@ -104,6 +104,14 @@ export default function Navbar() {
                                     <Link href="/account" className="text-sm font-medium text-gray-500 hover:text-blue-600 transition-colors">
                                         Account
                                     </Link>
+                                    {user.role === 'admin' && (
+                                        <>
+                                            <span className="text-gray-300 text-xs">|</span>
+                                            <Link href="/dashboard" className="text-sm font-medium text-blue-650 hover:text-blue-600 transition-colors">
+                                                Dashboard
+                                            </Link>
+                                        </>
+                                    )}
                                     <span className="text-gray-300 text-xs">|</span>
                                     <button
                                         onClick={handleLogout}
