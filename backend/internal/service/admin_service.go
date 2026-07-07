@@ -1,0 +1,411 @@
+package service
+
+import (
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+
+	"ecommerce/internal/domain"
+	"ecommerce/internal/repo"
+)
+
+// AdminService orchestrates administrative operations and handles context-aware audit logging.
+type AdminService struct {
+	adminRepo    *repo.AdminRepo
+	productRepo  *repo.ProductRepo
+	categoryRepo *repo.CategoryRepo
+	userRepo     *repo.UserRepo
+	orderRepo    *repo.OrderRepo
+	reviewRepo   *repo.ReviewRepo
+}
+
+// NewAdminService constructs a new AdminService.
+func NewAdminService(
+	adminRepo *repo.AdminRepo,
+	productRepo *repo.ProductRepo,
+	categoryRepo *repo.CategoryRepo,
+	userRepo *repo.UserRepo,
+	orderRepo *repo.OrderRepo,
+	reviewRepo *repo.ReviewRepo,
+) *AdminService {
+	return &AdminService{
+		adminRepo:    adminRepo,
+		productRepo:  productRepo,
+		categoryRepo: categoryRepo,
+		userRepo:     userRepo,
+		orderRepo:    orderRepo,
+		reviewRepo:   reviewRepo,
+	}
+}
+
+// getContextMetadata extracts metadata keys from a standard context.
+func getContextMetadata(ctx context.Context) (ip *string, ua *string, rid *string) {
+	if v := ctx.Value("client_ip"); v != nil {
+		if s, ok := v.(string); ok {
+			ip = &s
+		}
+	}
+	if v := ctx.Value("user_agent"); v != nil {
+		if s, ok := v.(string); ok {
+			ua = &s
+		}
+	}
+	if v := ctx.Value("request_id"); v != nil {
+		if s, ok := v.(string); ok {
+			rid = &s
+		}
+	}
+	return
+}
+
+// writeAuditLog helper builds and records an admin audit log entry.
+func (s *AdminService) writeAuditLog(ctx context.Context, adminUserID, action, targetType string, targetID *string, before, after []byte) {
+	ip, ua, rid := getContextMetadata(ctx)
+	log := domain.AdminAuditLog{
+		AdminUserID: adminUserID,
+		Action:      action,
+		TargetType:  targetType,
+		TargetID:    targetID,
+		Before:      before,
+		After:       after,
+		ClientIP:    ip,
+		UserAgent:   ua,
+		RequestID:   rid,
+	}
+	_ = s.adminRepo.WriteAuditLog(ctx, log)
+}
+
+// CreateProduct inserts a new product and logs it.
+func (s *AdminService) CreateProduct(ctx context.Context, adminUserID string, p *domain.Product) error {
+	err := s.productRepo.Create(ctx, p)
+	if err != nil {
+		return err
+	}
+	afterBytes, _ := json.Marshal(p)
+	s.writeAuditLog(ctx, adminUserID, "product.create", "product", &p.ID, nil, afterBytes)
+	return nil
+}
+
+// UpdateProduct updates a product, recording before/after states.
+func (s *AdminService) UpdateProduct(ctx context.Context, adminUserID string, p *domain.Product) error {
+	beforeProduct, err := s.productRepo.GetByID(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(beforeProduct)
+
+	err = s.productRepo.Update(ctx, p)
+	if err != nil {
+		return err
+	}
+
+	afterProduct, err := s.productRepo.GetByID(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	afterBytes, _ := json.Marshal(afterProduct)
+
+	s.writeAuditLog(ctx, adminUserID, "product.update", "product", &p.ID, beforeBytes, afterBytes)
+	return nil
+}
+
+// DeleteProduct deletes a product.
+func (s *AdminService) DeleteProduct(ctx context.Context, adminUserID string, id string) error {
+	beforeProduct, err := s.productRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(beforeProduct)
+
+	err = s.productRepo.Delete(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	s.writeAuditLog(ctx, adminUserID, "product.delete", "product", &id, beforeBytes, nil)
+	return nil
+}
+
+// CreateCategory inserts a new category and logs it.
+func (s *AdminService) CreateCategory(ctx context.Context, adminUserID string, c *domain.Category) error {
+	err := s.categoryRepo.Create(ctx, c)
+	if err != nil {
+		return err
+	}
+	afterBytes, _ := json.Marshal(c)
+	s.writeAuditLog(ctx, adminUserID, "category.create", "category", &c.ID, nil, afterBytes)
+	return nil
+}
+
+// UpdateCategory updates a category.
+func (s *AdminService) UpdateCategory(ctx context.Context, adminUserID string, c *domain.Category) error {
+	beforeCat, err := s.categoryRepo.GetByID(ctx, c.ID)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(beforeCat)
+
+	err = s.categoryRepo.Update(ctx, c)
+	if err != nil {
+		return err
+	}
+
+	afterBytes, _ := json.Marshal(c)
+	s.writeAuditLog(ctx, adminUserID, "category.update", "category", &c.ID, beforeBytes, afterBytes)
+	return nil
+}
+
+// DeleteCategory deletes a category.
+func (s *AdminService) DeleteCategory(ctx context.Context, adminUserID string, id string) error {
+	beforeCat, err := s.categoryRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(beforeCat)
+
+	err = s.categoryRepo.Delete(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	s.writeAuditLog(ctx, adminUserID, "category.delete", "category", &id, beforeBytes, nil)
+	return nil
+}
+
+// UpdateOrderStatus transitions an order to a new status.
+func (s *AdminService) UpdateOrderStatus(ctx context.Context, adminUserID string, orderID string, status string) error {
+	order, items, err := s.orderRepo.GetByID(ctx, orderID)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(order)
+
+	// Stock Rollback Logic matching business constraints
+	rollbackStock := (order.Status == "PENDING_PAYMENT" || order.Status == "PAYMENT_FAILED" || order.Status == "PAID" || order.Status == "PROCESSING") && (status == "CANCELLED" || status == "REFUNDED")
+
+	err = s.orderRepo.UpdateStatusWithStockRollback(ctx, orderID, status, rollbackStock, items)
+	if err != nil {
+		return err
+	}
+
+	updatedOrder, _, err := s.orderRepo.GetByID(ctx, orderID)
+	if err != nil {
+		return err
+	}
+	afterBytes, _ := json.Marshal(updatedOrder)
+
+	s.writeAuditLog(ctx, adminUserID, "order.update_status", "order", &orderID, beforeBytes, afterBytes)
+	return nil
+}
+
+// RefundOrder marks an order as REFUNDED and triggers catalog stock rollbacks.
+func (s *AdminService) RefundOrder(ctx context.Context, adminUserID string, orderID string) error {
+	return s.UpdateOrderStatus(ctx, adminUserID, orderID, "REFUNDED")
+}
+
+// AssignUserRole updates the role of a user.
+func (s *AdminService) AssignUserRole(ctx context.Context, adminUserID string, targetUserID string, role string) error {
+	targetUser, err := s.userRepo.GetByID(ctx, targetUserID)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(targetUser)
+
+	err = s.userRepo.UpdateRole(ctx, targetUserID, role)
+	if err != nil {
+		return err
+	}
+
+	updatedUser, err := s.userRepo.GetByID(ctx, targetUserID)
+	if err != nil {
+		return err
+	}
+	afterBytes, _ := json.Marshal(updatedUser)
+
+	s.writeAuditLog(ctx, adminUserID, "user.update_role", "user", &targetUserID, beforeBytes, afterBytes)
+	return nil
+}
+
+// ModerateReview hides or unhides a review.
+func (s *AdminService) ModerateReview(ctx context.Context, adminUserID string, reviewID string, isHidden bool) error {
+	rev, err := s.reviewRepo.GetByID(ctx, reviewID)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(rev)
+
+	err = s.reviewRepo.UpdateHidden(ctx, reviewID, isHidden)
+	if err != nil {
+		return err
+	}
+
+	updatedRev, err := s.reviewRepo.GetByID(ctx, reviewID)
+	if err != nil {
+		return err
+	}
+	afterBytes, _ := json.Marshal(updatedRev)
+
+	action := "review.show"
+	if isHidden {
+		action = "review.hide"
+	}
+	s.writeAuditLog(ctx, adminUserID, action, "review", &reviewID, beforeBytes, afterBytes)
+	return nil
+}
+
+// ListOrders lists all orders for administration.
+func (s *AdminService) ListOrders(ctx context.Context) ([]domain.Order, error) {
+	return s.orderRepo.ListAll(ctx)
+}
+
+// ListUsers lists all registered users.
+func (s *AdminService) ListUsers(ctx context.Context) ([]domain.User, error) {
+	return s.userRepo.List(ctx)
+}
+
+// BulkUpload parses rows in a loop inside admin_service.go, executes transaction inserts, and logs action BULK_UPLOAD.
+func (s *AdminService) BulkUpload(ctx context.Context, adminUserID string, format string, r io.Reader) error {
+	var products []domain.Product
+	var err error
+
+	if format == "json" {
+		products, err = parseJSON(r)
+	} else if format == "csv" {
+		products, err = parseCSV(r)
+	} else {
+		return fmt.Errorf("unsupported format: %s", format)
+	}
+	if err != nil {
+		return err
+	}
+
+	var inserted []domain.Product
+	for _, p := range products {
+		err := s.productRepo.Create(ctx, &p)
+		if err != nil {
+			return fmt.Errorf("bulk upload interrupted: failed to insert product '%s': %w", p.Name, err)
+		}
+		inserted = append(inserted, p)
+	}
+
+	afterBytes, _ := json.Marshal(inserted)
+	s.writeAuditLog(ctx, adminUserID, "BULK_UPLOAD", "product", nil, nil, afterBytes)
+	return nil
+}
+
+func parseJSON(reader io.Reader) ([]domain.Product, error) {
+	var products []domain.Product
+	err := json.NewDecoder(reader).Decode(&products)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode JSON products list: %w", err)
+	}
+	return products, nil
+}
+
+func parseCSV(reader io.Reader) ([]domain.Product, error) {
+	csvReader := csv.NewReader(reader)
+	header, err := csvReader.Read()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read CSV header: %w", err)
+	}
+
+	colMap := make(map[string]int)
+	for i, h := range header {
+		colMap[strings.ToLower(strings.TrimSpace(h))] = i
+	}
+
+	var products []domain.Product
+	for {
+		record, err := csvReader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to read CSV record: %w", err)
+		}
+
+		getVal := func(key string) string {
+			if idx, ok := colMap[key]; ok && idx < len(record) {
+				return strings.TrimSpace(record[idx])
+			}
+			return ""
+		}
+
+		name := getVal("name")
+		desc := getVal("description")
+		price := getVal("price")
+		if name == "" || desc == "" || price == "" {
+			continue // skip empty rows
+		}
+
+		stockStr := getVal("stock_qty")
+		if stockStr == "" {
+			stockStr = getVal("stock")
+		}
+		stockQty, _ := strconv.Atoi(stockStr)
+
+		catID := getVal("category_id")
+		var catIDPtr *string
+		if catID != "" {
+			catIDPtr = &catID
+		}
+
+		brand := getVal("brand")
+		var brandPtr *string
+		if brand != "" {
+			brandPtr = &brand
+		}
+
+		attrMap := make(map[string]any)
+		if attrStr := getVal("attributes"); attrStr != "" {
+			_ = json.Unmarshal([]byte(attrStr), &attrMap)
+		}
+
+		parseFloatPtr := func(key string) *float64 {
+			valStr := getVal(key)
+			if valStr == "" {
+				return nil
+			}
+			val, err := strconv.ParseFloat(valStr, 64)
+			if err != nil {
+				return nil
+			}
+			return &val
+		}
+
+		var images []domain.ProductImage
+		if imgUrlsStr := getVal("image_urls"); imgUrlsStr != "" {
+			urls := strings.Split(imgUrlsStr, ",")
+			for _, u := range urls {
+				u = strings.TrimSpace(u)
+				if u != "" {
+					images = append(images, domain.ProductImage{URL: u})
+				}
+			}
+		}
+
+		products = append(products, domain.Product{
+			Name:           name,
+			Description:    desc,
+			Price:          price,
+			StockQty:       stockQty,
+			CategoryID:     catIDPtr,
+			Brand:          brandPtr,
+			Attributes:     attrMap,
+			WeightMetric:   parseFloatPtr("weight_metric"),
+			WidthMetric:    parseFloatPtr("width_metric"),
+			HeightMetric:   parseFloatPtr("height_metric"),
+			DepthMetric:    parseFloatPtr("depth_metric"),
+			WeightImperial: parseFloatPtr("weight_imperial"),
+			WidthImperial:  parseFloatPtr("width_imperial"),
+			HeightImperial: parseFloatPtr("height_imperial"),
+			DepthImperial:  parseFloatPtr("depth_imperial"),
+			Images:         images,
+		})
+	}
+	return products, nil
+}

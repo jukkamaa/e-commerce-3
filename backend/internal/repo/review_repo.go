@@ -2,10 +2,11 @@ package repo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"ecommerce/internal/domain"
-
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -121,3 +122,33 @@ func (r *ReviewRepo) Vote(ctx context.Context, vote *domain.ReviewVote) error {
 	vote.ID = id
 	return nil
 }
+
+// GetByID retrieves a single review by UUID.
+func (r *ReviewRepo) GetByID(ctx context.Context, id string) (*domain.Review, error) {
+	var rev domain.Review
+	err := r.pool.QueryRow(ctx, `
+		SELECT id, product_id, user_id, rating, COALESCE(title, '') as title, COALESCE(body, '') as body, is_hidden, created_at
+		FROM reviews
+		WHERE id = $1
+	`, id).Scan(&rev.ID, &rev.ProductID, &rev.UserID, &rev.Rating, &rev.Title, &rev.Body, &rev.IsHidden, &rev.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, domain.ErrNotFound
+		}
+		return nil, fmt.Errorf("failed to get review: %w", err)
+	}
+	return &rev, nil
+}
+
+// UpdateHidden updates the review visibility status in the database.
+func (r *ReviewRepo) UpdateHidden(ctx context.Context, reviewID string, isHidden bool) error {
+	res, err := r.pool.Exec(ctx, "UPDATE reviews SET is_hidden = $1 WHERE id = $2", isHidden, reviewID)
+	if err != nil {
+		return fmt.Errorf("failed to update review visibility: %w", err)
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+

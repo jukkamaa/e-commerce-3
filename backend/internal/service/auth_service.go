@@ -75,7 +75,7 @@ func (s *AuthService) Register(ctx context.Context, email string, password strin
 	}
 
 	// Issue tokens for immediate login after registration.
-	return s.issueTokens(ctx, userID, "user")
+	return s.issueTokens(ctx, userID, "user", false)
 }
 
 // --- LOGIN ---
@@ -123,7 +123,7 @@ func (s *AuthService) Login(ctx context.Context, email string, password string) 
 	}
 
 	// Issue tokens.
-	return s.issueTokens(ctx, u.ID, u.Role)
+	return s.issueTokens(ctx, u.ID, u.Role, false)
 }
 
 // --- LOGOUT ---
@@ -143,8 +143,8 @@ func (s *AuthService) Logout(ctx context.Context, rawRefreshToken string) error 
 
 // newAccessJWT builds, signs, and issues a JSON Web Token (JWT) with HS256.
 // It embeds standard claims (`sub` = userID, `iat`, `exp` = 30 minutes, and `jti` = UUID)
-// and custom claims (`role`).
-func (s *AuthService) newAccessJWT(userID string, role string) (string, error) {
+// and custom claims (`role`, `mfa`).
+func (s *AuthService) newAccessJWT(userID string, role string, isMFAVerified bool) (string, error) {
 
 	now := time.Now()
 	jti := uuid.New().String()
@@ -152,6 +152,7 @@ func (s *AuthService) newAccessJWT(userID string, role string) (string, error) {
 	claims := jwt.MapClaims{
 		"sub":  userID,
 		"role": role,                             // Custom claim for RBAC.
+		"mfa":  isMFAVerified,                    // MFA verification flag.
 		"iat":  now.Unix(),                       // Issued at.
 		"exp":  now.Add(30 * time.Minute).Unix(), // Expires in 30 minutes.
 		"jti":  jti,                              // Unique identifier for revocation.
@@ -164,8 +165,8 @@ func (s *AuthService) newAccessJWT(userID string, role string) (string, error) {
 // issueTokensWithRefreshID creates the access token and a new refresh token,
 // hashes the refresh token, and saves it to PostgreSQL.
 // It returns both the AuthResult and the database row ID of the newly created refresh token.
-func (s *AuthService) issueTokensWithRefreshID(ctx context.Context, userID string, role string) (*AuthResult, string, error) {
-	accessToken, err := s.newAccessJWT(userID, role)
+func (s *AuthService) issueTokensWithRefreshID(ctx context.Context, userID string, role string, isMFAVerified bool) (*AuthResult, string, error) {
+	accessToken, err := s.newAccessJWT(userID, role, isMFAVerified)
 	if err != nil {
 		return nil, "", err
 	}
@@ -192,8 +193,8 @@ func (s *AuthService) issueTokensWithRefreshID(ctx context.Context, userID strin
 }
 
 // issueTokens is a convenience helper function to issue JWT and refresh tokens.
-func (s *AuthService) issueTokens(ctx context.Context, userID string, role string) (*AuthResult, error) {
-	res, _, err := s.issueTokensWithRefreshID(ctx, userID, role)
+func (s *AuthService) issueTokens(ctx context.Context, userID string, role string, isMFAVerified bool) (*AuthResult, error) {
+	res, _, err := s.issueTokensWithRefreshID(ctx, userID, role, isMFAVerified)
 	return res, err
 }
 
@@ -237,7 +238,7 @@ func (s *AuthService) Refresh(ctx context.Context, rawRefreshToken string) (*Aut
 	}
 
 	// 5. Issue new tokens.
-	res, newID, err := s.issueTokensWithRefreshID(ctx, u.ID, u.Role)
+	res, newID, err := s.issueTokensWithRefreshID(ctx, u.ID, u.Role, u.TOTPEnabled)
 	if err != nil {
 		return nil, err
 	}
@@ -432,7 +433,7 @@ func (s *AuthService) VerifyMFA(ctx context.Context, mfaToken string, code strin
 		return nil, ErrInvalidCredentials
 	}
 
-	return s.issueTokens(ctx, u.ID, u.Role)
+	return s.issueTokens(ctx, u.ID, u.Role, true)
 }
 
 // Setup2FA generates a new random TOTP secret key for the user, encrypts it,

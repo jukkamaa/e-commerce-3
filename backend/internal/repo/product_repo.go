@@ -269,3 +269,117 @@ func (r *ProductRepo) DecrementStock(ctx context.Context, id string, qty int) er
 	return nil
 }
 
+// Create inserts a new product and its images inside a database transaction.
+func (r *ProductRepo) Create(ctx context.Context, p *domain.Product) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	attrs := p.Attributes
+	if attrs == nil {
+		attrs = map[string]any{}
+	}
+
+	err = tx.QueryRow(ctx, `
+		INSERT INTO products (
+			name, description, price, stock_qty, category_id, brand, attributes,
+			weight_metric, width_metric, height_metric, depth_metric,
+			weight_imperial, width_imperial, height_imperial, depth_imperial,
+			created_at, updated_at
+		)
+		VALUES ($1, $2, $3::numeric, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, now(), now())
+		RETURNING id, created_at, updated_at
+	`, p.Name, p.Description, p.Price, p.StockQty, p.CategoryID, p.Brand, attrs,
+		p.WeightMetric, p.WidthMetric, p.HeightMetric, p.DepthMetric,
+		p.WeightImperial, p.WidthImperial, p.HeightImperial, p.DepthImperial,
+	).Scan(&p.ID, &p.CreatedAt, &p.UpdatedAt)
+
+	if err != nil {
+		return fmt.Errorf("failed to insert product: %w", err)
+	}
+
+	for i, img := range p.Images {
+		var imgID string
+		err = tx.QueryRow(ctx, `
+			INSERT INTO product_images (product_id, url, sort_order)
+			VALUES ($1, $2, $3)
+			RETURNING id
+		`, p.ID, img.URL, i).Scan(&imgID)
+		if err != nil {
+			return fmt.Errorf("failed to insert product image: %w", err)
+		}
+		p.Images[i].ID = imgID
+	}
+
+	return tx.Commit(ctx)
+}
+
+// Update updates an existing product and its images inside a transaction.
+func (r *ProductRepo) Update(ctx context.Context, p *domain.Product) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	attrs := p.Attributes
+	if attrs == nil {
+		attrs = map[string]any{}
+	}
+
+	res, err := tx.Exec(ctx, `
+		UPDATE products
+		SET name = $1, description = $2, price = $3::numeric, stock_qty = $4,
+			category_id = $5, brand = $6, attributes = $7,
+			weight_metric = $8, width_metric = $9, height_metric = $10, depth_metric = $11,
+			weight_imperial = $12, width_imperial = $13, height_imperial = $14, depth_imperial = $15,
+			updated_at = now()
+		WHERE id = $16
+	`, p.Name, p.Description, p.Price, p.StockQty, p.CategoryID, p.Brand, attrs,
+		p.WeightMetric, p.WidthMetric, p.HeightMetric, p.DepthMetric,
+		p.WeightImperial, p.WidthImperial, p.HeightImperial, p.DepthImperial,
+		p.ID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update product: %w", err)
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+
+	_, err = tx.Exec(ctx, "DELETE FROM product_images WHERE product_id = $1", p.ID)
+	if err != nil {
+		return fmt.Errorf("failed to clear old product images: %w", err)
+	}
+
+	for i, img := range p.Images {
+		var imgID string
+		err = tx.QueryRow(ctx, `
+			INSERT INTO product_images (product_id, url, sort_order)
+			VALUES ($1, $2, $3)
+			RETURNING id
+		`, p.ID, img.URL, i).Scan(&imgID)
+		if err != nil {
+			return fmt.Errorf("failed to insert product image: %w", err)
+		}
+		p.Images[i].ID = imgID
+	}
+
+	return tx.Commit(ctx)
+}
+
+// Delete removes a product record.
+func (r *ProductRepo) Delete(ctx context.Context, id string) error {
+	res, err := r.pool.Exec(ctx, "DELETE FROM products WHERE id = $1", id)
+	if err != nil {
+		return fmt.Errorf("failed to delete product: %w", err)
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+

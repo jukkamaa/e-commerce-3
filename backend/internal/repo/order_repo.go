@@ -391,4 +391,42 @@ func (r *OrderRepo) DeleteOrderWithStockRollback(ctx context.Context, orderID st
 	return tx.Commit(ctx)
 }
 
+// ListAll retrieves all order records from PostgreSQL.
+func (r *OrderRepo) ListAll(ctx context.Context) ([]domain.Order, error) {
+	query := `
+		SELECT id, user_id, guest_email, status, currency, subtotal::text, shipping_total::text, tax_total::text, grand_total::text, created_at, updated_at
+		FROM orders
+		ORDER BY created_at DESC
+	`
+	rows, err := r.pool.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("failed to query orders: %w", err)
+	}
+	defer rows.Close()
+
+	var orders []domain.Order
+	for rows.Next() {
+		var order domain.Order
+		err := rows.Scan(
+			&order.ID,
+			&order.UserID,
+			&order.GuestEmail,
+			&order.Status,
+			&order.Currency,
+			&order.Subtotal,
+			&order.ShippingTotal,
+			&order.TaxTotal,
+			&order.GrandTotal,
+			&order.CreatedAt,
+			&order.UpdatedAt,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan order: %w", err)
+		}
+		orders = append(orders, order)
+	}
+	return orders, rows.Err()
+}
+
+
 

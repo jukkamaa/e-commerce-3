@@ -223,3 +223,52 @@ func (r *UserRepo) UpdateTOTPEnabled(ctx context.Context, userID string, enabled
 	`, enabled, userID)
 	return err
 }
+
+// List returns all user accounts in the database.
+func (r *UserRepo) List(ctx context.Context) ([]domain.User, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT id, email, role, is_email_verified, totp_enabled, created_at, updated_at
+		FROM users
+		ORDER BY created_at DESC
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var users []domain.User
+	for rows.Next() {
+		var u domain.User
+		err := rows.Scan(
+			&u.ID,
+			&u.Email,
+			&u.Role,
+			&u.IsEmailVerified,
+			&u.TOTPEnabled,
+			&u.CreatedAt,
+			&u.UpdatedAt,
+		)
+		if err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}
+
+// UpdateRole updates a user's authorization role.
+func (r *UserRepo) UpdateRole(ctx context.Context, userID string, role string) error {
+	res, err := r.pool.Exec(ctx, `
+		UPDATE users
+		SET role = $1, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $2
+	`, role, userID)
+	if err != nil {
+		return err
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
