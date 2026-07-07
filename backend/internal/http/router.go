@@ -81,6 +81,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	orderRepo := repo.NewOrderRepo(pool, cfg.DBEncryptionKey)
 	paymentRepo := repo.NewPaymentRepo(pool, cfg.DBEncryptionKey)
 	reviewRepo := repo.NewReviewRepo(pool)
+	adminRepo := repo.NewAdminRepo(pool)
 
 	// --- Services (Business Logic Layer) ---
 	productService := service.NewProductService(productRepo)
@@ -94,6 +95,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	mailService := service.NewMailService(cfg)
 	orderService := service.NewOrderService(orderRepo, paymentRepo, cartRepo, productRepo, shippingRepo, cfg, eventBus, mailService)
 	reviewService := service.NewReviewService(reviewRepo)
+	adminService := service.NewAdminService(adminRepo, productRepo, categoryRepo, userRepo, orderRepo, reviewRepo)
 
 	// Start background worker to clean up expired/abandoned unpaid orders, only in non-testing environments.
 	if cfg.AppEnv != "test" {
@@ -139,6 +141,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	shippingHandler := handler.NewShippingHandler(shippingService)
 	orderHandler := handler.NewOrderHandler(cfg, orderService, tokenRepo)
 	reviewHandler := handler.NewReviewHandler(reviewService)
+	adminHandler := handler.NewAdminHandler(adminService)
 
 	// 5. Route Definitions
 
@@ -220,6 +223,36 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 
 			protected.POST("/products/:id/reviews", reviewHandler.Submit)
 			protected.POST("/reviews/:id/vote", reviewHandler.Vote)
+		}
+
+		// --- Admin Routes Group ---
+		admin := v1.Group("/admin")
+		admin.Use(middleware.JWTAuth(cfg, tokenRepo))
+		admin.Use(middleware.RequireAdmin())
+		{
+			// Products CRUD & Upload
+			admin.POST("/products", adminHandler.CreateProduct)
+			admin.PUT("/products/:id", adminHandler.UpdateProduct)
+			admin.DELETE("/products/:id", adminHandler.DeleteProduct)
+			admin.POST("/products/upload", adminHandler.BulkUpload)
+
+			// Categories CRUD
+			admin.POST("/categories", adminHandler.CreateCategory)
+			admin.PUT("/categories/:id", adminHandler.UpdateCategory)
+			admin.DELETE("/categories/:id", adminHandler.DeleteCategory)
+
+			// Orders management & refunds
+			admin.GET("/orders", adminHandler.ListOrders)
+			admin.PATCH("/orders/:id/status", adminHandler.UpdateOrderStatus)
+			admin.POST("/orders/:id/refund", adminHandler.RefundOrder)
+
+			// Users roles management
+			admin.GET("/users", adminHandler.ListUsers)
+			admin.PATCH("/users/:id/role", adminHandler.AssignUserRole)
+
+			// Review moderation
+			admin.PATCH("/reviews/:id/hide", adminHandler.HideReview)
+			admin.PATCH("/reviews/:id/show", adminHandler.ShowReview)
 		}
 	}
 

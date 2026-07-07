@@ -76,9 +76,9 @@ func JWTAuth(cfg config.Config, tokenRepo *repo.TokenRepo) gin.HandlerFunc {
 			}
 		}
 
-		// Exract subject (user id).
 		sub, _ := claims["sub"].(string) 	// Read "sub" claim,
 		role, _ :=claims["role"].(string) 	// Read "role" claim.
+		mfa, _ := claims["mfa"].(bool)      // Read "mfa" claim.
 
 		if sub == "" { // If missing user id...
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "token missing sub"})
@@ -89,6 +89,7 @@ func JWTAuth(cfg config.Config, tokenRepo *repo.TokenRepo) gin.HandlerFunc {
 		// Store values to Gin context for handlers.
 		c.Set("user_id", sub)	// Save user id.
 		c.Set("role", role)		// Save role.
+		c.Set("mfa_verified", mfa) // Save mfa verification status.
 
 		c.Next()	// Continue to next handler.
 	}

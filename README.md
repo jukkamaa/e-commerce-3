@@ -87,6 +87,7 @@ The platform is designed with a **secure-by-default** model to prevent common we
 5. **Anti-Bot Registration CAPTCHA:** User registration forms are protected by Google reCAPTCHA v2 (both client-side rendering and backend validation).
 6. **Two-Factor Authentication (2FA/TOTP):** Users can optionally activate TOTP-based 2FA. The backend generates a QR code and securely encrypts the secret key using the application key.
 7. **Strict Input Validation & Parameterized Queries:** Robust validation of email formats and password complexity is enforced on both the client and server. Database queries are fully parameterized (using pgx placeholders) to eliminate SQL Injection (SQLi) risks.
+8. **Admin RBAC + 2FA Session Checks:** Enforces role-based checks requiring `role: "admin"`. For administrative actions, it requires JWT-embedded `"mfa": true` claims to ensure the specific session has completed 2FA challenge verification. All admin state modifications are logged to `admin_audit_logs` along with context metadata (IP, request trace ID, user agent).
 
 ---
 
@@ -292,6 +293,9 @@ erDiagram
         uuid target_id
         jsonb before
         jsonb after
+        text client_ip
+        text user_agent
+        text request_id
         timestamptz created_at
     }
 

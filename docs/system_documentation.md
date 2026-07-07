@@ -319,6 +319,9 @@ erDiagram
         uuid target_id
         jsonb before
         jsonb after
+        text client_ip
+        text user_agent
+        text request_id
         timestamptz created_at
     }
 
@@ -493,6 +496,12 @@ Users can secure their accounts using time-based one-time passwords (TOTP):
 2. The seed is encrypted with the application key and saved in the `totp_secret_encrypted` database column.
 3. The user scans the generated QR code using an authenticator app.
 4. Future logins require the primary credentials followed by a 6-digit verification code.
+
+### Admin Security & RBAC (JWT Session-Level 2FA)
+Administrative commands and routes under `/api/v1/admin/*` are strictly locked down:
+* **Role Verification:** Requests are blocked at the middleware layer unless their JWT token claim explicitly contains `role: "admin"`.
+* **Session-Level 2FA Enforcement:** Unlike standard users, administrators must complete a 2FA challenge at login if TOTP is configured. The backend sets the `"mfa": true` claim inside the access JWT upon validation. The `RequireAdmin` middleware verifies this signed claim to ensure the specific session has completed 2FA, eliminating repeated database checks.
+* **Context-Aware Audit Logging:** All state changes (product/category CRUD, user role updates, review moderation, order status overrides, and bulk uploads) are transactionally inserted into `admin_audit_logs`, capturing `before` and `after` state snapshots alongside request context details (client IP, User-Agent, and Request ID).
 
 ### Anti-Bot Google reCAPTCHA
 User registration is protected by Google reCAPTCHA v2. The frontend renders the widget, and the backend verifies the client token before processing registration details.

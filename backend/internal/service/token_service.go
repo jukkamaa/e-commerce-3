@@ -24,5 +24,5 @@ func (s *TokenService) Issue(
 	userID string,
 	role string,
 ) (*AuthResult, error) {
-	return s.auth.issueTokens(ctx, userID, role)
+	return s.auth.issueTokens(ctx, userID, role, false)
 }
