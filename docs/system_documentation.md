@@ -366,6 +366,9 @@ The application utilizes **Stripe Elements** to achieve this:
 2. The user's input travels from the browser directly to Stripe's servers.
 3. Our backend API only handles references (such as the PaymentIntent ID `pi_xxxx` and the ClientSecret `seti_xxxx`), ensuring we remain out of scope for strict PCI DSS audits.
 
+### Address Validation & Separate Billing
+Prior to card tokenization, the frontend checkout collects and validates shipping and billing addresses separately (confirming postal code lengths and standard phone formatting). Both validated objects are posted to the backend within the order creation payload to ensure clean order delivery routing.
+
 ### Payment & Order Lifecycle Sequence
 The checkout sequence occurs in two stages: **synchronous checkout initiation** and **asynchronous fulfillment/email notification**.
 
@@ -539,7 +542,7 @@ The application exposes an endpoint `/metrics` scraped by Prometheus. Custom met
 
 ## 8. Testing and Verification Strategy
 
-The application includes a comprehensive test suite of **32 automated tests** covering multiple layers:
+The application includes a comprehensive test suite of **33 automated tests** covering multiple layers:
 
 ### 1. Unit Testing
 * **Cart Calculations (`cart_service_test.go`):** Validates guest-to-user cart merging, quantity updates, and items clearance.
@@ -561,6 +564,7 @@ Below is the comprehensive list of backend test files and their purposes in the 
 
 | Test File | Test Targets / Functions | Verification Purpose |
 | :--- | :--- | :--- |
+| [admin_reviews_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping3/backend/tests/admin_reviews_test.go) | `TestAdmin_ListReviews` | Verifies administrative reviews listing endpoint authentication and user email matching outputs. |
 | [api_integration_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/api_integration_test.go) | `TestAPIIntegration_Endpoints` | Validates end-to-end API routing, middleware execution, context propagation, and JSON responses. |
 | [cart_service_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/cart_service_test.go) | `TestCartService_DuplicatesAndSubtotals` | Verifies cart-specific business logic including item duplicates, subtotal calculations, and cart merging. |
 | [cart_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/cart_test.go) | `TestCart_FullFlow`, `TestCartService_StockValidation` | Validates complete lifecycle cart changes, item addition/subtraction, and thread-safe stock validation locks. |
