@@ -545,7 +545,7 @@ export default function DashboardPage() {
                           </td>
                           <td className="px-6 py-4 text-gray-950 font-medium">{o.email}</td>
                           <td className="px-6 py-4 text-right font-extrabold text-gray-900">
-                            {new Intl.NumberFormat('fi-FI', { style: 'currency', currency: 'EUR' }).format(parseFloat(o.total_price))}
+                            {new Intl.NumberFormat('fi-FI', { style: 'currency', currency: 'EUR' }).format(parseFloat(o.grand_total))}
                           </td>
                           <td className="px-6 py-4 text-center">
                             <select

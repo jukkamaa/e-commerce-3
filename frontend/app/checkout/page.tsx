@@ -102,10 +102,18 @@ export default function CheckoutPage() {
                 setShippingLoading(true);
                 try {
                     const { data } = await api.get("/shipping-methods");
-                    const methods = data.items || [];
-                    setShippingMethods(methods);
-                    if (methods.length > 0 && !selectedMethod) {
-                        setSelectedMethod(methods[0]);
+                    const methods: ShippingMethod[] = data.items || [];
+                    const uniqueMethods: ShippingMethod[] = [];
+                    const namesSeen = new Set<string>();
+                    for (const m of methods) {
+                        if (!namesSeen.has(m.name)) {
+                            namesSeen.add(m.name);
+                            uniqueMethods.push(m);
+                        }
+                    }
+                    setShippingMethods(uniqueMethods);
+                    if (uniqueMethods.length > 0 && !selectedMethod) {
+                        setSelectedMethod(uniqueMethods[0]);
                     }
                 } catch (err) {
                     console.error("Failed to load shipping methods:", err);
