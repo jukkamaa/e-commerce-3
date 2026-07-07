@@ -6,6 +6,8 @@ import { apiFetch } from '@/lib/api';
 import { notFound } from 'next/navigation';
 import { Product } from '@/types';
 import AddToCartButton from '@/components/AddToCartButton';
+import StarRating from '@/components/StarRating';
+import ProductReviews from '@/components/ProductReviews';
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -45,6 +47,16 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         <div className="mt-10 px-4 sm:px-0 sm:mt-16 lg:mt-0">
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">{product.name}</h1>
           <p className="text-xl text-gray-500">{product.brand}</p>
+
+          {/* Average rating indicator */}
+          {product.avg_rating > 0 && (
+            <div className="mt-2 flex items-center space-x-2">
+              <StarRating rating={product.avg_rating} sizeClass="h-5 w-5" />
+              <span className="text-sm font-medium text-gray-500">
+                ({product.avg_rating.toFixed(1)} / 5.0)
+              </span>
+            </div>
+          )}
           
           <div className="mt-3">
             <h2 className="sr-only">Product information</h2>
@@ -104,6 +116,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           <AddToCartButton productId={product.id} stockQty={product.stock_qty} />
         </div>
       </div>
+
+      {/* Product Reviews section */}
+      <ProductReviews productId={product.id} />
     </div>
   );
 }

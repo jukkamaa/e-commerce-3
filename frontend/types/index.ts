@@ -100,3 +100,16 @@ export interface Cart {
     total_price: string;
     recommended_products?: Product[];
 }
+
+// Review represents a customer feedback review record.
+export interface Review {
+    id: string;
+    product_id: string;
+    user_id?: string;
+    user_email?: string;
+    rating: number;
+    title: string;
+    body: string;
+    helpful_count: number;
+    created_at: string;
+}

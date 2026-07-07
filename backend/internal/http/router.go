@@ -80,6 +80,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	shippingRepo := repo.NewShippingRepo(pool)
 	orderRepo := repo.NewOrderRepo(pool, cfg.DBEncryptionKey)
 	paymentRepo := repo.NewPaymentRepo(pool, cfg.DBEncryptionKey)
+	reviewRepo := repo.NewReviewRepo(pool)
 
 	// --- Services (Business Logic Layer) ---
 	productService := service.NewProductService(productRepo)
@@ -92,6 +93,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	shippingService := service.NewShippingService(shippingRepo)
 	mailService := service.NewMailService(cfg)
 	orderService := service.NewOrderService(orderRepo, paymentRepo, cartRepo, productRepo, shippingRepo, cfg, eventBus, mailService)
+	reviewService := service.NewReviewService(reviewRepo)
 
 	// Start background worker to clean up expired/abandoned unpaid orders, only in non-testing environments.
 	if cfg.AppEnv != "test" {
@@ -136,6 +138,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	addressHandler := handler.NewAddressHandler(addressService)
 	shippingHandler := handler.NewShippingHandler(shippingService)
 	orderHandler := handler.NewOrderHandler(cfg, orderService, tokenRepo)
+	reviewHandler := handler.NewReviewHandler(reviewService)
 
 	// 5. Route Definitions
 
@@ -153,6 +156,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 			products.GET("/brands", productHandler.ListBrands)
 			products.GET("/suggestions", productHandler.GetSuggestions)
 			products.GET("/:id", productHandler.GetByID) // Product details.
+			products.GET("/:id/reviews", reviewHandler.List)
 		}
 		// v1.GET("/categories", productHandler.ListCategories) // Planned for navigation.
 		v1.GET("/categories", categoryHandler.List) // Public category list.
@@ -213,6 +217,9 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 			protected.POST("/addresses", addressHandler.Create)
 			protected.PUT("/addresses/:id", addressHandler.Update)
 			protected.DELETE("/addresses/:id", addressHandler.Delete)
+
+			protected.POST("/products/:id/reviews", reviewHandler.Submit)
+			protected.POST("/reviews/:id/vote", reviewHandler.Vote)
 		}
 	}
 
