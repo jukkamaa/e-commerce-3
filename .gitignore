@@ -8,3 +8,8 @@ cookies.txt
 cookies_old.txt
 infra/cookies.txt
 infra/cookies_old.txt
+# Certificates & Keys
+*.pem
+backend/cert.pem
+backend/key.pem
+frontend/cert.pem

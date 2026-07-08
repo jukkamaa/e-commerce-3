@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
+	"golang.org/x/time/rate"
 )
 
 // NewRouter constructs and wires the application dependency graph at startup.
@@ -151,6 +152,8 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 
 	// API Version 1 Group
 	v1 := r.Group("/api/v1")
+	// Rate Limiting: 50 requests per second with a burst size of 100 per client IP
+	v1.Use(middleware.RateLimitMiddleware(middleware.NewIPRateLimiter(rate.Limit(50), 100)))
 	{
 		// --- Public Catalog Routes ---
 		products := v1.Group("/products")

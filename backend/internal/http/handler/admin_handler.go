@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -57,6 +58,10 @@ func (h *AdminHandler) CreateProduct(c *gin.Context) {
 
 	err := h.svc.CreateProduct(ctx, adminUserID, &p)
 	if err != nil {
+		if errors.Is(err, service.ErrValidation) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
@@ -81,6 +86,10 @@ func (h *AdminHandler) UpdateProduct(c *gin.Context) {
 	if err != nil {
 		if err == domain.ErrNotFound {
 			c.JSON(http.StatusNotFound, gin.H{"error": "product not found"})
+			return
+		}
+		if errors.Is(err, service.ErrValidation) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -140,6 +149,10 @@ func (h *AdminHandler) BulkUpload(c *gin.Context) {
 
 	err = h.svc.BulkUpload(ctx, adminUserID, format, uploadedFile)
 	if err != nil {
+		if errors.Is(err, service.ErrValidation) || strings.Contains(err.Error(), "validation error") {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}

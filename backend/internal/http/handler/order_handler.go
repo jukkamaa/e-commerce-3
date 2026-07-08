@@ -10,6 +10,7 @@ import (
 	"ecommerce/internal/observability"
 	"ecommerce/internal/repo"
 	"ecommerce/internal/service"
+	"ecommerce/internal/util"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -69,6 +70,43 @@ func (h *OrderHandler) Create(c *gin.Context) {
 	if userID == nil && req.Email == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "email is required for guest checkout"})
 		return
+	}
+
+	if req.Email != "" && !util.IsValidEmail(req.Email) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid email address format"})
+		return
+	}
+
+	// Validate shipping address
+	if !util.IsValidCountryCode(req.ShippingAddress.Country) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid shipping country code (e.g. US, FI, DE)"})
+		return
+	}
+	if !util.IsValidPostalCode(req.ShippingAddress.PostalCode, req.ShippingAddress.Country) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid shipping postal code format"})
+		return
+	}
+	if req.ShippingAddress.Phone != nil && *req.ShippingAddress.Phone != "" {
+		if !util.IsValidPhone(*req.ShippingAddress.Phone) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid shipping phone number"})
+			return
+		}
+	}
+
+	// Validate billing address
+	if !util.IsValidCountryCode(req.BillingAddress.Country) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid billing country code (e.g. US, FI, DE)"})
+		return
+	}
+	if !util.IsValidPostalCode(req.BillingAddress.PostalCode, req.BillingAddress.Country) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid billing postal code format"})
+		return
+	}
+	if req.BillingAddress.Phone != nil && *req.BillingAddress.Phone != "" {
+		if !util.IsValidPhone(*req.BillingAddress.Phone) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid billing phone number"})
+			return
+		}
 	}
 
 	cartToken := h.getCartToken(c)

@@ -63,10 +63,10 @@ func main() {
 	// Start server in a goroutine so main can keep waiting for shutdown signals.
 	go func() {
 
-		log.Printf("api listening on :%s", cfg.APIPort) // Print which port we listen on.
+		log.Printf("api (TLS) listening on :%s", cfg.APIPort) // Print which port we listen on.
 
-		// ListenAndServe blocks until server stops; it returns an error when stopped.
-		if err := srv.ListenAndServe(); err != nil {
+		// ListenAndServeTLS blocks until server stops; it returns an error when stopped.
+		if err := ihttp.ListenAndServeTLS(srv, "cert.pem", "key.pem"); err != nil {
 
 			// http.ErrServerClosed is a normal error on graceful shutdown; other errors are unexpected.
 			if err != http.ErrServerClosed {

@@ -46,10 +46,18 @@ func TestAdmin_RBAC_And_AuditLogging(t *testing.T) {
 	defer pool.Close()
 
 	// Clear state for testing
-	_, _ = pool.Exec(ctx, "DELETE FROM admin_audit_logs")
-	_, _ = pool.Exec(ctx, "DELETE FROM products WHERE name LIKE 'Admin test%' OR name LIKE 'Bulk %' OR name LIKE 'CSV %'")
-	_, _ = pool.Exec(ctx, "DELETE FROM categories WHERE name LIKE 'Admin test%'")
-	_, _ = pool.Exec(ctx, "DELETE FROM users WHERE email IN ('admin_mfa@example.com', 'admin_no_mfa@example.com', 'user@example.com')")
+	if _, err := pool.Exec(ctx, "DELETE FROM admin_audit_logs"); err != nil {
+		t.Fatalf("failed to clear admin_audit_logs: %v", err)
+	}
+	if _, err := pool.Exec(ctx, "DELETE FROM products WHERE name LIKE 'Admin test%' OR name LIKE 'Bulk %' OR name LIKE 'CSV %'"); err != nil {
+		t.Fatalf("failed to clear products: %v", err)
+	}
+	if _, err := pool.Exec(ctx, "DELETE FROM categories WHERE name LIKE 'Admin test%'"); err != nil {
+		t.Fatalf("failed to clear categories: %v", err)
+	}
+	if _, err := pool.Exec(ctx, "DELETE FROM users WHERE email IN ('admin_mfa@example.com', 'admin_no_mfa@example.com', 'user@example.com')"); err != nil {
+		t.Fatalf("failed to clear users: %v", err)
+	}
 
 	// Instantiate Router
 	router := apphttp.NewRouter(cfg, pool)
