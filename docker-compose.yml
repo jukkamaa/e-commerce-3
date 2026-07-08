@@ -171,15 +171,16 @@ services:
     build: 
       context: ./frontend # Build context from frontend folder
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:${API_PORT}
+        NEXT_PUBLIC_API_URL: https://localhost:${API_PORT}
         NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_SITE_KEY}
         NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
     container_name: ecommerce-frontend
     env_file:
       - .env
     environment:
-      NEXT_PUBLIC_API_URL: http://localhost:${API_PORT} # Config for client-side fetches
-      INTERNAL_API_URL: http://api:8080 # Config for server-side fetches (Docker network)
+      NEXT_PUBLIC_API_URL: https://localhost:${API_PORT} # Config for client-side fetches
+      INTERNAL_API_URL: https://api:8080 # Config for server-side fetches (Docker network)
+      NODE_TLS_REJECT_UNAUTHORIZED: "0"
       NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_SITE_KEY}
     ports:
       - "${WEB_PORT}:3000" # Expose Frontend port

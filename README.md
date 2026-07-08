@@ -90,6 +90,9 @@ The platform is designed with a **secure-by-default** model to prevent common we
 6. **Two-Factor Authentication (2FA/TOTP):** Users can optionally activate TOTP-based 2FA. The backend generates a QR code and securely encrypts the secret key using the application key.
 7. **Strict Input Validation & Parameterized Queries:** Robust validation of email formats and password complexity is enforced on both the client and server. Database queries are fully parameterized (using pgx placeholders) to eliminate SQL Injection (SQLi) risks.
 8. **Admin RBAC + 2FA Session Checks:** Enforces role-based checks requiring `role: "admin"`. For administrative actions, it requires JWT-embedded `"mfa": true` claims to ensure the specific session has completed 2FA challenge verification. All admin state modifications are logged to `admin_audit_logs` along with context metadata (IP, request trace ID, user agent).
+9. **Local HTTPS & Self-Signed TLS Certificates:** The backend API server enforces encrypted TLS connections (`ListenAndServeTLS`) using self-signed certificates.
+   > [!IMPORTANT]
+   > Because the certificates are self-signed for local development, you will see a browser warning (e.g. "Your connection is not private") when first accessing the backend or checking out. You must accept/bypass the warning in your browser to allow local secure API requests.
 
 ---
 
@@ -424,7 +427,7 @@ Once the containers are running, you can access the components at the following 
 | Service | Local Address | Description |
 | :--- | :--- | :--- |
 | **Frontend UI** | `http://localhost:3000` | E-commerce storefront client (Next.js) |
-| **API Backend** | `http://localhost:8080` | Go REST API backend (`/healthz` for healthcheck) |
+| **API Backend** | `https://localhost:8080` | Go REST API backend (`/healthz` for healthcheck, self-signed TLS warning) |
 | **Mailpit UI** | `http://localhost:8025` | Mock inbox capturing SMTP emails (e.g. password resets) |
 | **Grafana** | `http://localhost:3002` | Metrics/logs dashboard (default credentials: `admin/admin`) |
 | **Prometheus** | `http://localhost:9090` | Relational metrics scraping interface |

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -79,8 +80,32 @@ func (s *AdminService) writeAuditLog(ctx context.Context, adminUserID, action, t
 	_ = s.adminRepo.WriteAuditLog(ctx, log)
 }
 
+// validateProduct performs semantic validation on a product's price, quantity, and category.
+func (s *AdminService) validateProduct(ctx context.Context, p *domain.Product) error {
+	price, err := strconv.ParseFloat(p.Price, 64)
+	if err != nil || price <= 0 {
+		return fmt.Errorf("%w: price must be positive and valid numeric format", ErrValidation)
+	}
+	if p.StockQty < 0 {
+		return fmt.Errorf("%w: stock quantity cannot be negative", ErrValidation)
+	}
+	if p.CategoryID != nil && *p.CategoryID != "" {
+		_, err := s.categoryRepo.GetByID(ctx, *p.CategoryID)
+		if err != nil {
+			if errors.Is(err, domain.ErrNotFound) {
+				return fmt.Errorf("%w: category not found", ErrValidation)
+			}
+			return err
+		}
+	}
+	return nil
+}
+
 // CreateProduct inserts a new product and logs it.
 func (s *AdminService) CreateProduct(ctx context.Context, adminUserID string, p *domain.Product) error {
+	if err := s.validateProduct(ctx, p); err != nil {
+		return err
+	}
 	err := s.productRepo.Create(ctx, p)
 	if err != nil {
 		return err
@@ -92,6 +117,9 @@ func (s *AdminService) CreateProduct(ctx context.Context, adminUserID string, p 
 
 // UpdateProduct updates a product, recording before/after states.
 func (s *AdminService) UpdateProduct(ctx context.Context, adminUserID string, p *domain.Product) error {
+	if err := s.validateProduct(ctx, p); err != nil {
+		return err
+	}
 	beforeProduct, err := s.productRepo.GetByID(ctx, p.ID)
 	if err != nil {
 		return err
@@ -291,6 +319,9 @@ func (s *AdminService) BulkUpload(ctx context.Context, adminUserID string, forma
 
 	var inserted []domain.Product
 	for _, p := range products {
+		if err := s.validateProduct(ctx, &p); err != nil {
+			return fmt.Errorf("bulk upload interrupted: failed to validate product '%s': %w", p.Name, err)
+		}
 		err := s.productRepo.Create(ctx, &p)
 		if err != nil {
 			return fmt.Errorf("bulk upload interrupted: failed to insert product '%s': %w", p.Name, err)

@@ -25,3 +25,9 @@ func NewServer(cfg config.Config, handler http.Handler) *http.Server {
 	}
 	
 }
+
+// ListenAndServeTLS starts the server with TLS support using the provided cert and key files.
+func ListenAndServeTLS(srv *http.Server, certFile, keyFile string) error {
+	return srv.ListenAndServeTLS(certFile, keyFile)
+}
+
