@@ -1,0 +1,32 @@
+groups:
+  - name: e-commerce-alerts
+    rules:
+      # Alert if checkout API (POST /api/v1/orders) p90 response latency exceeds 2 seconds over 5 minutes
+      - alert: HighCheckoutLatency
+        expr: histogram_quantile(0.90, sum(rate(http_request_duration_seconds_bucket{path="/api/v1/orders",method="POST"}[5m])) by (le)) > 2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High checkout latency detected"
+          description: "The 90th percentile of checkout API latency is {{ $value }}s, which exceeds the threshold of 2s."
+
+      # Alert if authentication failure rate (4xx/5xx responses) exceeds 15% of total auth requests within 2 minutes
+      - alert: AuthFailureSpike
+        expr: (sum(rate(http_request_duration_seconds_count{path=~"/api/v1/auth/login|/api/v1/auth/mfa/verify",status=~"4..|5.."}[2m])) / sum(rate(http_request_duration_seconds_count{path=~"/api/v1/auth/login|/api/v1/auth/mfa/verify"}[2m]))) * 100 > 15
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Spike in authentication failures"
+          description: "Auth failure rate is {{ $value }}%, which exceeds the threshold of 15%."
+
+      # Alert if database connectivity checks fail continuously for 1 minute
+      - alert: DatabaseOffline
+        expr: ecommerce_database_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database is offline"
+          description: "Postgres database connectivity check has failed continuously for over 1 minute."

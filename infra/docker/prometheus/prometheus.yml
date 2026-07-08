@@ -1,6 +1,9 @@
 global:
   scrape_interval: 5s # Global default: how frequently to scrape metrics from targets (every 5 seconds)
 
+rule_files:
+  - "alert.rules"
+
 scrape_configs:
   # Job for monitoring Prometheus itself
   - job_name: "prometheus"

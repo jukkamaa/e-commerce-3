@@ -12,6 +12,7 @@ import (
 
 	"ecommerce/internal/config" // Config for JWT secrets.
 	"ecommerce/internal/domain" // Domain User type.
+	"ecommerce/internal/observability"
 	"ecommerce/internal/repo"   // Repo interfaces/sentinels.
 	"ecommerce/internal/util"   // Password hashing + token utils.
 
@@ -430,6 +431,9 @@ func (s *AuthService) VerifyMFA(ctx context.Context, mfaToken string, code strin
 	}
 
 	if !util.VerifyTOTPCode(secret, code) {
+		if u.Role == "admin" {
+			observability.Admin2FAFailuresTotal.Inc()
+		}
 		return nil, ErrInvalidCredentials
 	}
 

@@ -11,6 +11,8 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
+
+	"ecommerce/internal/observability"
 )
 
 // AMQPHeaderCarrier wraps amqp.Table to implement OpenTelemetry's propagation.TextMapCarrier interface.
@@ -255,6 +257,8 @@ func (b *RealRabbitMQBus) Publish(ctx context.Context, exchange string, routingK
 		return fmt.Errorf("failed to publish message: %w", err)
 	}
 
+	observability.RabbitMQMessagesPublishedTotal.WithLabelValues(exchange, routingKey).Inc()
+
 	return nil
 }
 
@@ -289,6 +293,7 @@ func (b *RealRabbitMQBus) Subscribe(queueName string, exchange string, routingKe
 
 			err := handler(ctx, d.Body)
 			if err != nil {
+				observability.RabbitMQMessagesConsumedTotal.WithLabelValues(queueName, "failed").Inc()
 				span.RecordError(err)
 				span.SetStatus(codes.Error, err.Error())
 				log.Printf("Queue consumer error processing message on queue %s: %v. Rejecting message to DLX.", queueName, err)
@@ -298,6 +303,7 @@ func (b *RealRabbitMQBus) Subscribe(queueName string, exchange string, routingKe
 					log.Printf("Failed to Nack message: %v", nackErr)
 				}
 			} else {
+				observability.RabbitMQMessagesConsumedTotal.WithLabelValues(queueName, "success").Inc()
 				span.SetStatus(codes.Ok, "success")
 				if ackErr := d.Ack(false); ackErr != nil {
 					log.Printf("Failed to Ack message: %v", ackErr)
