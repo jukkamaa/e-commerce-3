@@ -38,19 +38,19 @@ export default async function Home() {
   return (
     <div className="flex flex-col min-h-screen bg-gray-50 text-gray-800">
       {/* Hero Section - Gradient & Modern Callout */}
-      <section className="relative overflow-hidden bg-radial from-blue-700 via-blue-600 to-indigo-800 text-white py-24 sm:py-32" aria-labelledby="hero-title">
+      <section className="relative overflow-hidden bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 text-white py-24 sm:py-32" aria-labelledby="hero-title">
         <div className="max-w-7xl mx-auto px-6 lg:px-8 text-center relative z-10">
-          <h1 id="hero-title" className="text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl text-white">
+          <h1 id="hero-title" className="text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl text-white drop-shadow-md">
             Summer Collection is Here
           </h1>
-          <p className="mt-6 text-lg sm:text-xl max-w-2xl mx-auto text-blue-100/90 leading-relaxed">
+          <p className="mt-6 text-lg sm:text-xl max-w-2xl mx-auto text-amber-50/95 drop-shadow-sm leading-relaxed">
             Discover the latest trends in fashion, electronics, and home decor.
             Shop the new arrivals today and get free shipping on orders over €50.
           </p>
           <div className="mt-10 flex justify-center gap-4">
             <Link
               href="/products"
-              className="px-8 py-3.5 text-sm font-bold text-blue-600 bg-white rounded-lg hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-white transition shadow-md"
+              className="px-8 py-3.5 text-sm font-bold text-rose-600 bg-white rounded-lg hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-rose-500 transition shadow-md"
               aria-label="Shop our catalog collections now"
             >
               Shop Now &rarr;
@@ -58,7 +58,7 @@ export default async function Home() {
           </div>
         </div>
         {/* Background decorative blob */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] rounded-full bg-yellow-300/25 blur-3xl pointer-events-none" />
       </section>
 
       {/* Showcase Banner Collections */}
