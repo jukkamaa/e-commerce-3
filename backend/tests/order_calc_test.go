@@ -58,25 +58,25 @@ func TestOrderCalc_Pricing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create test product 1: %v", err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, "DELETE FROM products WHERE id = $1", p1ID)
-	}()
+	})
 
 	p2ID, err := createTestProduct(ctx, pool, "Order Calc Product 2", "22.50", 50)
 	if err != nil {
 		t.Fatalf("Failed to create test product 2: %v", err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, "DELETE FROM products WHERE id = $1", p2ID)
-	}()
+	})
 
 	shipMethodID, err := createTestShippingMethod(ctx, pool, "Premium Shipping", "8.50")
 	if err != nil {
 		t.Fatalf("Failed to create test shipping method: %v", err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, "DELETE FROM shipping_methods WHERE id = $1", shipMethodID)
-	}()
+	})
 
 	// Initialize repos and services
 	productRepo := repo.NewProductRepo(pool)

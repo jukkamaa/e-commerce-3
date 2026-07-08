@@ -40,17 +40,17 @@ func TestCartService_DuplicatesAndSubtotals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create test product 1: %v", err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, "DELETE FROM products WHERE id = $1", p1ID)
-	}()
+	})
 
 	p2ID, err := createTestProduct(ctx, pool, "Test Cart Product 2", "18.75", 50)
 	if err != nil {
 		t.Fatalf("Failed to create test product 2: %v", err)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		_, _ = pool.Exec(ctx, "DELETE FROM products WHERE id = $1", p2ID)
-	}()
+	})
 
 	productRepo := repo.NewProductRepo(pool)
 	cartRepo := repo.NewCartRepo(pool)
