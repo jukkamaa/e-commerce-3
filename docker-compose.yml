@@ -46,17 +46,17 @@ services:
   # SEARCH ENGINE
   # Elasticsearch for full-text search capabilities
   # =========================================================================
-  #elasticsearch:
-  #  image: docker.elastic.co/elasticsearch/elasticsearch:9.2.4 # Specific ES version
-  #  container_name: ecommerce-elasticsearch
-  #  environment:
-  #    - discovery.type=single-node # Run as single node (not a cluster) for dev
-  #    - xpack.security.enabled=false # Disable security features (auth) for dev simplicity
-  #    - ES_JAVA_OPTS=-Xms512m -Xmx512m # Limit JVM heap size to save resources
-  #  ports:
-  #    - "9200:9200" # REST API port
-  #  volumes:
-  #    - es_data:/usr/share/elasticsearch/data # Persist index data
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.2.4 # Specific ES version
+    container_name: ecommerce-elasticsearch
+    environment:
+      - discovery.type=single-node # Run as single node (not a cluster) for dev
+      - xpack.security.enabled=false # Disable security features (auth) for dev simplicity
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m # Limit JVM heap size to save resources
+    ports:
+      - "9200:9200" # REST API port
+    volumes:
+      - es_data:/usr/share/elasticsearch/data # Persist index data
 
   # =========================================================================
   # OBSERVABILITY STACK
@@ -203,7 +203,7 @@ volumes:
   # Define named volumes for data persistence
   pg_data:       # PostgreSQL data
   rabbitmq_data: # RabbitMQ data
-  #es_data:       # Elasticsearch data
+  es_data:       # Elasticsearch data
   grafana_data:  # Grafana data
   loki_data:     # Loki data
   tempo_data:    # Tempo data

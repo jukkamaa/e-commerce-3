@@ -6,6 +6,9 @@ import (
 	"context" // For query context.
 	"errors"  // For sentinel errors.
 	"fmt"
+	"log"
+	"net/http"
+	"time"
 
 	"ecommerce/internal/domain" // Domain model types
 
@@ -17,12 +20,22 @@ import (
 // product detail lookups, distinct brand retrieval, and search auto-complete suggestions.
 // Principle: Repository abstractions encapsulate database queries, isolating services from SQL dialects.
 type ProductRepo struct {
-	pool *pgxpool.Pool // Shared PostgreSQL connection pool.
+	pool       *pgxpool.Pool // Shared PostgreSQL connection pool.
+	esURL      string
+	httpClient *http.Client
 }
 
 // NewProductRepo constructs and returns a new ProductRepo instance with the database pool injected.
 func NewProductRepo(pool *pgxpool.Pool) *ProductRepo {
 	return &ProductRepo{pool: pool} // Store pool inside repo.
+}
+
+// SetElasticsearchURL initializes the Elasticsearch URL and HTTP client.
+func (r *ProductRepo) SetElasticsearchURL(url string) {
+	r.esURL = url
+	r.httpClient = &http.Client{
+		Timeout: 5 * time.Second,
+	}
 }
 
 // List queries products matching the dynamic parameters within domain.ProductFilter (faceted search).
@@ -32,6 +45,17 @@ func NewProductRepo(pool *pgxpool.Pool) *ProductRepo {
 // - Supports filtering by Category, Price Range, Title/Description keyword, Brand, and Min Average Rating.
 // - Implements sorting choices: price (asc/desc), average customer rating, or full-text relevance (`ts_rank`).
 func (r *ProductRepo) List(ctx context.Context, filter domain.ProductFilter) ([]domain.Product, error) {
+	var esIDs []string
+	var esErr error
+	if r.esURL != "" && filter.Query != "" {
+		esIDs, esErr = r.SearchProductIDs(ctx, filter.Query)
+		if esErr != nil {
+			log.Printf("Elasticsearch search failed: %v. Falling back to Postgres ILIKE.", esErr)
+		} else if len(esIDs) == 0 {
+			// If Elasticsearch is enabled and found nothing, catalog search results should be empty
+			return []domain.Product{}, nil
+		}
+	}
 
 	// Base query: price::text ensures numeric precision is kept as string in Go.
 	// COALESCE with json_agg retrieves related product_images as a single JSON array per product.
@@ -85,10 +109,16 @@ func (r *ProductRepo) List(ctx context.Context, filter domain.ProductFilter) ([]
 
 	// Partial match search (name or description)
 	if filter.Query != "" {
-		// Use ILIKE for case-insensive search.
-		query += fmt.Sprintf(" AND (p.name ILIKE $%d OR p.description ILIKE $%d)", argID, argID)
-		args = append(args, "%"+filter.Query+"%")
-		argID++
+		if r.esURL != "" && esErr == nil {
+			query += fmt.Sprintf(" AND p.id = ANY($%d)", argID)
+			args = append(args, esIDs)
+			argID++
+		} else {
+			// Use ILIKE for case-insensive search.
+			query += fmt.Sprintf(" AND (p.name ILIKE $%d OR p.description ILIKE $%d)", argID, argID)
+			args = append(args, "%"+filter.Query+"%")
+			argID++
+		}
 	}
 
 	// Filter by brand
@@ -117,9 +147,15 @@ func (r *ProductRepo) List(ctx context.Context, filter domain.ProductFilter) ([]
 	case "relevance":
 		/* Sort by Full-Text Search rank if search query is provided, fallback to newest */
 		if filter.Query != "" {
-			query += fmt.Sprintf(" ORDER BY ts_rank(to_tsvector('simple', p.name || ' ' || p.description), plainto_tsquery('simple', $%d)) DESC, p.created_at DESC", argID)
-			args = append(args, filter.Query)
-			argID++
+			if r.esURL != "" && esErr == nil {
+				query += fmt.Sprintf(" ORDER BY array_position($%d::uuid[], p.id), p.created_at DESC", argID)
+				args = append(args, esIDs)
+				argID++
+			} else {
+				query += fmt.Sprintf(" ORDER BY ts_rank(to_tsvector('simple', p.name || ' ' || p.description), plainto_tsquery('simple', $%d)) DESC, p.created_at DESC", argID)
+				args = append(args, filter.Query)
+				argID++
+			}
 		} else {
 			query += " ORDER BY p.created_at DESC"
 		}
@@ -230,6 +266,14 @@ func (r *ProductRepo) ListBrands(ctx context.Context) ([]string, error) {
 // GetSuggestions retrieves up to 5 matching distinct product/brand names that match the input query prefix.
 // Used to support instant typing autocomplete search dropdowns on the frontend interface.
 func (r *ProductRepo) GetSuggestions(ctx context.Context, prefix string) ([]string, error) {
+	if r.esURL != "" {
+		suggestions, err := r.SearchSuggestions(ctx, prefix)
+		if err == nil {
+			return suggestions, nil
+		}
+		log.Printf("Elasticsearch suggestions query failed: %v. Falling back to Postgres.", err)
+	}
+
 	rows, err := r.pool.Query(ctx, `
 		SELECT DISTINCT name 
 		FROM products 

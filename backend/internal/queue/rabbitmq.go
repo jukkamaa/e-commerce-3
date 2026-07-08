@@ -149,6 +149,19 @@ func (b *RealRabbitMQBus) declareTopology() error {
 		return fmt.Errorf("failed to declare email.notifications queue: %w", err)
 	}
 
+	// Declare active product.changed queue with DLX config
+	_, err = b.channel.QueueDeclare(
+		"product.changed", // name
+		true,              // durable
+		false,             // delete when unused
+		false,             // exclusive
+		false,             // no-wait
+		dlxArgs,           // arguments
+	)
+	if err != nil {
+		return fmt.Errorf("failed to declare product.changed queue: %w", err)
+	}
+
 	// 5. Declare Dead Letter Queue (commerce.dlq)
 	_, err = b.channel.QueueDeclare(
 		"commerce.dlq", // name
@@ -184,6 +197,18 @@ func (b *RealRabbitMQBus) declareTopology() error {
 	)
 	if err != nil {
 		return fmt.Errorf("failed to bind email.notifications queue: %w", err)
+	}
+
+	// Bind product.changed queue to commerce.events
+	err = b.channel.QueueBind(
+		"product.changed",  // queue name
+		"product.changed",  // routing key
+		"commerce.events",  // exchange
+		false,
+		nil,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to bind product.changed queue: %w", err)
 	}
 
 	// 8. Bind commerce.dlq to commerce.dlx
