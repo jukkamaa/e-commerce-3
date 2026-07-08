@@ -180,8 +180,8 @@ services:
     environment:
       NEXT_PUBLIC_API_URL: https://localhost:${API_PORT} # Config for client-side fetches
       INTERNAL_API_URL: https://api:8080 # Config for server-side fetches (Docker network)
-      NODE_EXTRA_CA_CERTS: /app/cert.pem
       NODE_TLS_REJECT_UNAUTHORIZED: "0"
+      NODE_OPTIONS: "-r ./preload.js"
       NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_SITE_KEY}
     ports:
       - "${WEB_PORT}:3000" # Expose Frontend port

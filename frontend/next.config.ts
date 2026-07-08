@@ -1,4 +1,11 @@
 import type { NextConfig } from "next";
+import https from "https";
+import tls from "tls";
+
+if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === "0") {
+  https.globalAgent.options.rejectUnauthorized = false;
+  tls.checkServerIdentity = () => undefined;
+}
 
 const nextConfig: NextConfig = {
   output: "standalone",
