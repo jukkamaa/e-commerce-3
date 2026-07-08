@@ -484,3 +484,61 @@ POSTGRES_PORT=5432 go test -v ./tests -run TestCart_FullFlow
 # Run all tests matching a prefix
 POSTGRES_PORT=5432 go test -v ./tests -run TestOrderPayment_
 ```
+
+---
+
+## 📈 Running End-to-End Buying and Reviews Simulation
+
+To perform large-scale load testing and synthetic traffic simulation that covers registration, catalog browsing, cart operations, order checkout, Stripe payment confirmation, backend confirmation, and product reviews, you can run the custom simulation scripts under `additional_tests/`.
+
+The simulation runs inside a dockerized k6 container and is fully configurable.
+
+### 1. Prerequisites & Safeguard
+To prevent Google reCAPTCHA from blocking or slowing down high-volume simulated registrations, the simulation runner will automatically:
+1. Back up your `.env` to `.env.bak`.
+2. Temporarily clear `RECAPTCHA_SECRET` inside `.env`.
+3. Restart the backend container (`api`) to apply the change.
+4. Run the k6 load script.
+5. Restore your original `.env` and restart the backend on exit or termination (via traps).
+
+Ensure the Docker compose stack is running:
+```bash
+docker compose up -d
+```
+
+### 2. Running the Simulation
+Execute the runner script `additional_tests/run_simulation.sh`. You can configure the test properties using CLI options:
+
+```bash
+# Run with defaults (10 concurrent users, 1 minute duration, 1.0s sleep pacing)
+./additional_tests/run_simulation.sh
+
+# Run with custom parameters (15 concurrent users, 2 minutes, 0.5s pacing, 80% buy rate, 90% review rate)
+./additional_tests/run_simulation.sh --vus 15 --duration 2m --sleep 0.5 --buy-prob 0.8 --review-prob 0.9
+```
+
+Available arguments:
+* `-v` or `--vus`: Number of concurrent virtual users (VUs) (Default: `10`)
+* `-d` or `--duration`: Test execution duration, e.g., `2m`, `30s` (Default: `1m`)
+* `-s` or `--sleep`: Delay in seconds between user actions (Default: `1.0`)
+* `-b` or `--buy-prob`: Probability of a VU placing an order (0.0 to 1.0) (Default: `1.0` - always buy)
+* `-r` or `--review-prob`: Probability of a VU submitting a review after buying (0.0 to 1.0) (Default: `1.0` - always review)
+
+All submitted reviews will contain a randomized rating (1-5 stars) and randomized 32-character strings for the review title and comment body.
+
+### 3. Observing Metrics in Grafana
+While the simulation is running, open Grafana at `http://localhost:3002` (credentials: `admin/admin`):
+* **Product & Customer Experience Dashboard**: Observe total reviews written, average product ratings, and review help votes update in real-time.
+* **Business Intelligence Dashboard**: Observe simulated sales revenues, order quantities, and category sales volumes grow.
+* **Technical Performance Dashboard**: Check request latencies (p95/p99) and API container CPU/Memory utilization.
+
+### 4. Cleaning Up / Reverting Test Data
+The simulation registers user emails and guest checkouts with the prefix `sim_user_`. To completely clean up the simulated database entries and restore the products' catalog stock quantities, run:
+
+```bash
+./additional_tests/cleanup_simulation.sh
+```
+
+This script:
+1. Re-increments the product catalog `stock_qty` by summing up all stock decremented by simulated checkouts.
+2. Purges all simulated users, reviews, helpfulness votes, payments, orders, addresses, and carts in a single transaction.

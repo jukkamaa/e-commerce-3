@@ -1,4 +1,5 @@
 .env
+.env.bak
 .vscode/settings.json
 x11forwarding
 
