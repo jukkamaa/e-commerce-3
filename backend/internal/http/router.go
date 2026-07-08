@@ -72,6 +72,23 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	// 4. Layer Initialization (Dependency Injection)
 	// --- Repositories (Data Access Layer) ---
 	productRepo := repo.NewProductRepo(pool)
+	if cfg.ElasticsearchURL != "" {
+		productRepo.SetElasticsearchURL(cfg.ElasticsearchURL)
+		go func() {
+			ctx := context.Background()
+			for i := 1; i <= 15; i++ {
+				err := productRepo.InitIndex(ctx)
+				if err == nil {
+					log.Println("Elasticsearch: Successfully initialized products index")
+					return
+				}
+				log.Printf("Elasticsearch: Failed to initialize index (attempt %d/15): %v. Retrying in 3 seconds...", i, err)
+				time.Sleep(3 * time.Second)
+			}
+			log.Println("Elasticsearch: Failed to initialize index after 15 attempts")
+		}()
+	}
+
 	userRepo := repo.NewUserRepo(pool)
 	tokenRepo := repo.NewTokenRepo(pool)
 	oauthRepo := repo.NewOAuthAccountRepo(pool)
@@ -96,7 +113,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	mailService := service.NewMailService(cfg)
 	orderService := service.NewOrderService(orderRepo, paymentRepo, cartRepo, productRepo, shippingRepo, cfg, eventBus, mailService)
 	reviewService := service.NewReviewService(reviewRepo)
-	adminService := service.NewAdminService(adminRepo, productRepo, categoryRepo, userRepo, orderRepo, reviewRepo)
+	adminService := service.NewAdminService(adminRepo, productRepo, categoryRepo, userRepo, orderRepo, reviewRepo, eventBus)
 
 	// Start background worker to clean up expired/abandoned unpaid orders, only in non-testing environments.
 	if cfg.AppEnv != "test" {
@@ -129,6 +146,11 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 		err = eventBus.Subscribe("email.notifications", "commerce.events", "email.notifications", orderService.ProcessEmailNotification)
 		if err != nil {
 			log.Fatalf("failed to subscribe to email.notifications queue: %v", err)
+		}
+		indexerWorker := service.NewIndexerWorker(productRepo)
+		err = eventBus.Subscribe("product.changed", "commerce.events", "product.changed", indexerWorker.ProcessProductChanged)
+		if err != nil {
+			log.Fatalf("failed to subscribe to product.changed queue: %v", err)
 		}
 	}
 

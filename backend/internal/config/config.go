@@ -48,6 +48,7 @@ type Config struct {
 	TaxRate           float64 // Configurable tax rate (e.g. 0.24 for 24% VAT)
 	StripeSecretKey   string  // Stripe API secret key for payment intent operations
 	RabbitMQURL       string  // URL for RabbitMQ connection (e.g. amqp://app:app@rabbitmq:5672/)
+	ElasticsearchURL  string  // URL for Elasticsearch (e.g. http://elasticsearch:9200)
 }
 
 // Load parses environment variables and constructs a Config struct populated with values.
@@ -112,6 +113,7 @@ func Load() Config {
 		TaxRate:           taxRate,
 		StripeSecretKey:   mustEnv("STRIPE_SECRET_KEY"),
 		RabbitMQURL:       getEnv("RABBITMQ_URL", "amqp://app:app@rabbitmq:5672/"),
+		ElasticsearchURL:  getEnv("ELASTICSEARCH_URL", "http://elasticsearch:9200"),
 	}
 }
 

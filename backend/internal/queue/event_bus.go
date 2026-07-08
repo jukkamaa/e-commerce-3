@@ -1,6 +1,9 @@
 package queue
 
-import "context"
+import (
+	"context"
+	"ecommerce/internal/domain"
+)
 
 // EventBus defines the message broker operations for publishing and subscribing to events.
 type EventBus interface {
@@ -23,4 +26,10 @@ type EmailNotificationEvent struct {
 	ToEmail       string `json:"to_email"`
 	OrderID       string `json:"order_id"`
 	PaymentStatus string `json:"payment_status"`
+}
+
+// ProductChangedEvent is published when an admin creates, updates or deletes a product.
+type ProductChangedEvent struct {
+	Action  string         `json:"action"` // "create", "update", "delete"
+	Product domain.Product `json:"product"`
 }

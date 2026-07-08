@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"strconv"
 	"strings"
 
 	"ecommerce/internal/domain"
+	"ecommerce/internal/queue"
 	"ecommerce/internal/repo"
 )
 
@@ -22,6 +24,7 @@ type AdminService struct {
 	userRepo     *repo.UserRepo
 	orderRepo    *repo.OrderRepo
 	reviewRepo   *repo.ReviewRepo
+	eventBus     queue.EventBus
 }
 
 // NewAdminService constructs a new AdminService.
@@ -32,6 +35,7 @@ func NewAdminService(
 	userRepo *repo.UserRepo,
 	orderRepo *repo.OrderRepo,
 	reviewRepo *repo.ReviewRepo,
+	eventBus queue.EventBus,
 ) *AdminService {
 	return &AdminService{
 		adminRepo:    adminRepo,
@@ -40,6 +44,7 @@ func NewAdminService(
 		userRepo:     userRepo,
 		orderRepo:    orderRepo,
 		reviewRepo:   reviewRepo,
+		eventBus:     eventBus,
 	}
 }
 
@@ -112,6 +117,16 @@ func (s *AdminService) CreateProduct(ctx context.Context, adminUserID string, p 
 	}
 	afterBytes, _ := json.Marshal(p)
 	s.writeAuditLog(ctx, adminUserID, "product.create", "product", &p.ID, nil, afterBytes)
+
+	if s.eventBus != nil {
+		event := queue.ProductChangedEvent{
+			Action:  "create",
+			Product: *p,
+		}
+		if err := s.eventBus.Publish(ctx, "commerce.events", "product.changed", event); err != nil {
+			log.Printf("AdminService: Failed to publish product.changed create event for %s: %v", p.ID, err)
+		}
+	}
 	return nil
 }
 
@@ -138,6 +153,16 @@ func (s *AdminService) UpdateProduct(ctx context.Context, adminUserID string, p 
 	afterBytes, _ := json.Marshal(afterProduct)
 
 	s.writeAuditLog(ctx, adminUserID, "product.update", "product", &p.ID, beforeBytes, afterBytes)
+
+	if s.eventBus != nil {
+		event := queue.ProductChangedEvent{
+			Action:  "update",
+			Product: *afterProduct,
+		}
+		if err := s.eventBus.Publish(ctx, "commerce.events", "product.changed", event); err != nil {
+			log.Printf("AdminService: Failed to publish product.changed update event for %s: %v", p.ID, err)
+		}
+	}
 	return nil
 }
 
@@ -155,6 +180,16 @@ func (s *AdminService) DeleteProduct(ctx context.Context, adminUserID string, id
 	}
 
 	s.writeAuditLog(ctx, adminUserID, "product.delete", "product", &id, beforeBytes, nil)
+
+	if s.eventBus != nil {
+		event := queue.ProductChangedEvent{
+			Action:  "delete",
+			Product: *beforeProduct,
+		}
+		if err := s.eventBus.Publish(ctx, "commerce.events", "product.changed", event); err != nil {
+			log.Printf("AdminService: Failed to publish product.changed delete event for %s: %v", id, err)
+		}
+	}
 	return nil
 }
 
@@ -327,6 +362,16 @@ func (s *AdminService) BulkUpload(ctx context.Context, adminUserID string, forma
 			return fmt.Errorf("bulk upload interrupted: failed to insert product '%s': %w", p.Name, err)
 		}
 		inserted = append(inserted, p)
+
+		if s.eventBus != nil {
+			event := queue.ProductChangedEvent{
+				Action:  "create",
+				Product: p,
+			}
+			if err := s.eventBus.Publish(ctx, "commerce.events", "product.changed", event); err != nil {
+				log.Printf("AdminService: Failed to publish product.changed create event for %s during bulk upload: %v", p.ID, err)
+			}
+		}
 	}
 
 	afterBytes, _ := json.Marshal(inserted)
