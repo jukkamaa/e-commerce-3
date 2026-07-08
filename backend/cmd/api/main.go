@@ -40,6 +40,9 @@ func main() {
 	}
 	defer pool.Close() // Ensure connections are closed when program exits.
 
+	// Register database pool metrics for Prometheus scraping.
+	observability.RegisterDBStats(pool)
+
 	// Initialize OpenTelemetry Tracer
 	// Logs traces to Tempo (via OTLP HTTP)
 	tp, err := observability.InitTracer(ctx, "ecommerce-api", "tempo:4318")

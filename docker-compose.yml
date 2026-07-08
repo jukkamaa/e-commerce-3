@@ -70,6 +70,7 @@ services:
     volumes:
       # Mount custom configuration file
       - ./infra/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/docker/prometheus/alert.rules:/etc/prometheus/alert.rules:ro
     ports:
       - "9090:9090" # Prometheus UI and API port
     depends_on:

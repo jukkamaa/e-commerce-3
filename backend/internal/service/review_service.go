@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"ecommerce/internal/domain"
+	"ecommerce/internal/observability"
 	"ecommerce/internal/repo"
 )
 
@@ -53,6 +54,9 @@ func (s *ReviewService) SubmitReview(ctx context.Context, userID string, product
 		return nil, err
 	}
 
+	observability.ReviewsWrittenTotal.Inc()
+	observability.ReviewRatingsSum.Add(float64(rating))
+
 	return rev, nil
 }
 
@@ -76,6 +80,12 @@ func (s *ReviewService) VoteReview(ctx context.Context, userID string, reviewID 
 	if err != nil {
 		return nil, err
 	}
+
+	voteType := "unhelpful"
+	if isHelpful {
+		voteType = "helpful"
+	}
+	observability.ReviewVotesTotal.WithLabelValues(voteType).Inc()
 
 	return vote, nil
 }

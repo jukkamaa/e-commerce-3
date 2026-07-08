@@ -426,4 +426,14 @@ func (r *ProductRepo) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
+// GetCategoryName retrieves the category name associated with a given category ID.
+func (r *ProductRepo) GetCategoryName(ctx context.Context, categoryID string) (string, error) {
+	var name string
+	err := r.pool.QueryRow(ctx, "SELECT name FROM categories WHERE id = $1", categoryID).Scan(&name)
+	if err != nil {
+		return "", err
+	}
+	return name, nil
+}
+
 

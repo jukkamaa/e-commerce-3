@@ -6,6 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"golang.org/x/time/rate"
+
+	"ecommerce/internal/observability"
 )
 
 // IPRateLimiter tracks rate limiters per IP address.
@@ -44,6 +46,7 @@ func RateLimitMiddleware(limiter *IPRateLimiter) gin.HandlerFunc {
 		ip := c.ClientIP()
 		lim := limiter.GetLimiter(ip)
 		if !lim.Allow() {
+			observability.RateLimiterBlocksTotal.Inc()
 			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
 				"error": "Rate limit exceeded. Please try again later.",
 			})

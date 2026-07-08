@@ -319,7 +319,7 @@ func (s *OrderService) ProcessPaymentStatus(ctx context.Context, body []byte) er
 	}
 
 	// Retrieve order and items
-	order, _, err := s.orderRepo.GetByID(ctx, event.OrderID)
+	order, items, err := s.orderRepo.GetByID(ctx, event.OrderID)
 	if err != nil {
 		return fmt.Errorf("order %s not found in consumer: %w", event.OrderID, err)
 	}
@@ -328,6 +328,27 @@ func (s *OrderService) ProcessPaymentStatus(ctx context.Context, body []byte) er
 		// Update Order Status to PAID
 		if err := s.orderRepo.UpdateStatus(ctx, event.OrderID, "PAID"); err != nil {
 			return fmt.Errorf("failed to update order status to PAID: %w", err)
+		}
+
+		// Track metrics for completed orders and revenue
+		observability.OrdersCompletedTotal.Inc()
+		if val, err := strconv.ParseFloat(order.GrandTotal, 64); err == nil {
+			observability.RevenueTotalCents.Add(val * 100)
+		}
+
+		// Track metrics for products and categories sold
+		for _, item := range items {
+			prod, err := s.productRepo.GetByID(ctx, item.ProductID)
+			if err == nil && prod != nil {
+				categoryName := "Unknown"
+				if prod.CategoryID != nil {
+					name, err := s.productRepo.GetCategoryName(ctx, *prod.CategoryID)
+					if err == nil {
+						categoryName = name
+					}
+				}
+				observability.ProductsSoldTotal.WithLabelValues(categoryName, prod.Name).Add(float64(item.Qty))
+			}
 		}
 
 		// Clear cart items
@@ -540,6 +561,13 @@ func (s *OrderService) UpdateOrderStatus(ctx context.Context, orderID string, ne
 	err = s.orderRepo.UpdateStatusWithStockRollback(ctx, orderID, newStatus, rollbackStock, items)
 	if err != nil {
 		return fmt.Errorf("failed to update order status: %w", err)
+	}
+
+	// Track refund values
+	if newStatus == "REFUNDED" {
+		if val, err := strconv.ParseFloat(order.GrandTotal, 64); err == nil {
+			observability.RefundedTotalCents.Add(val * 100)
+		}
 	}
 
 	return nil

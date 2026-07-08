@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"ecommerce/internal/domain"
+	"ecommerce/internal/observability"
 	"ecommerce/internal/queue"
 	"ecommerce/internal/repo"
 )
@@ -253,6 +254,13 @@ func (s *AdminService) UpdateOrderStatus(ctx context.Context, adminUserID string
 	err = s.orderRepo.UpdateStatusWithStockRollback(ctx, orderID, status, rollbackStock, items)
 	if err != nil {
 		return err
+	}
+
+	// Track refund values
+	if status == "REFUNDED" {
+		if val, err := strconv.ParseFloat(order.GrandTotal, 64); err == nil {
+			observability.RefundedTotalCents.Add(val * 100)
+		}
 	}
 
 	updatedOrder, _, err := s.orderRepo.GetByID(ctx, orderID)
