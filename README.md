@@ -429,7 +429,7 @@ Once the containers are running, you can access the components at the following 
 | **Frontend UI** | `http://localhost:3000` | E-commerce storefront client (Next.js) |
 | **API Backend** | `https://localhost:8080` | Go REST API backend (`/healthz` for healthcheck, self-signed TLS warning) |
 | **Mailpit UI** | `http://localhost:8025` | Mock inbox capturing SMTP emails (e.g. password resets) |
-| **Grafana** | `http://localhost:3002` | Metrics/logs dashboard (default credentials: `admin/admin`) |
+| **Grafana** | `http://localhost:3002` | Metrics/logs dashboard (default credentials: `admin/admin` skip pswd change) Check dashboards to see visuals. |
 | **Prometheus** | `http://localhost:9090` | Relational metrics scraping interface |
 | **Loki** | `http://localhost:3100` | Log management API |
 | **Tempo** | `http://localhost:3200` | Trace visualization API |
