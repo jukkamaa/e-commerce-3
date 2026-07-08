@@ -8,9 +8,10 @@ scrape_configs:
       # Scrape the Prometheus service on port 9090
       - targets: ["prometheus:9090"]
 
-  # Job for monitoring the API service
-  # (Will collect metrics once the 'api' container is running and exposing /metrics)
   - job_name: "api"
+    scheme: https
+    tls_config:
+      insecure_skip_verify: true
     metrics_path: /metrics # Path where the API exposes Prometheus-formatted metrics
     static_configs:
       # Scrape the 'api' service on port 8080
