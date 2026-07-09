@@ -70,7 +70,8 @@ func TestOrderCalc_Pricing(t *testing.T) {
 		_, _ = pool.Exec(ctx, "DELETE FROM products WHERE id = $1", p2ID)
 	})
 
-	shipMethodID, err := createTestShippingMethod(ctx, pool, "Premium Shipping", "8.50")
+	uniqueShipName := "Premium Shipping " + uuid.New().String()
+	shipMethodID, err := createTestShippingMethod(ctx, pool, uniqueShipName, "8.50")
 	if err != nil {
 		t.Fatalf("Failed to create test shipping method: %v", err)
 	}
