@@ -71,6 +71,10 @@ if [ $SIMULATE_FAILURE -eq 1 ]; then
   echo "⚠️ Simulation Mode: Injecting invalid DB_HOST to trigger failure."
 fi
 
+# Ensure all supporting stack dependencies (like RabbitMQ, Elasticsearch, etc.) are up and running
+echo "🔌 Ensuring all supporting sidecar services are running..."
+docker compose up -d
+
 # Start the new containers using deploy-temp tags
 API_IMAGE_TAG=deploy-temp FRONTEND_IMAGE_TAG=deploy-temp DB_HOST=$DB_HOST_ENV docker compose up -d api frontend
 
