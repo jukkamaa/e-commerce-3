@@ -79,9 +79,9 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-sm text-center">
-        <h2 className="text-2xl font-bold tracking-tight text-gray-900">
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900">
           {showMfa ? 'Two-Factor Authentication' : 'Sign in to your account'}
-        </h2>
+        </h1>
         {showMfa && (
           <p className="mt-2 text-sm text-gray-600">
             Enter the 6-digit verification code from your authenticator app to complete signing in.

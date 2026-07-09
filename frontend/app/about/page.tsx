@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'About Us | MyStore',
+  title: 'About Us | I Love Shopping',
   description: 'Learn about our store mission, meeting our leadership team, and discovering our brand values.',
 };
 

@@ -47,7 +47,7 @@ function VerifyEmailContent() {
 
     return (
         <div className="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8 text-center">
-            <h2 className="text-2xl font-bold tracking-tight text-gray-900 mb-4">Email Verification</h2>
+            <h1 className="text-2xl font-bold tracking-tight text-gray-900 mb-4">Email Verification</h1>
             
             {status === 'loading' && (
                 <p className="text-gray-600">Verifying your email, please wait...</p>

@@ -346,7 +346,7 @@ export default function DashboardPage() {
         {/* Navigation Sidebar */}
         <aside className="w-full md:w-64 flex-shrink-0 bg-white border border-gray-200 rounded-xl p-5 shadow-2xs self-start space-y-6">
           <div>
-            <h2 className="text-sm font-bold text-gray-500 uppercase tracking-widest">Admin Control</h2>
+            <h1 className="text-sm font-bold text-gray-500 uppercase tracking-widest">Admin Dashboard</h1>
             <p className="text-xs text-gray-400 mt-1 truncate">{adminUser.email}</p>
           </div>
 
@@ -397,7 +397,7 @@ export default function DashboardPage() {
             <div className="space-y-6">
               <div className="flex justify-between items-center">
                 <div>
-                  <h1 className="text-xl font-extrabold text-gray-900">Products Inventory</h1>
+                  <h2 className="text-xl font-extrabold text-gray-900">Products Inventory</h2>
                   <p className="text-xs text-gray-500 mt-1">Total listed items: {products.length}</p>
                 </div>
                 <button
@@ -466,7 +466,7 @@ export default function DashboardPage() {
           {activeTab === 'upload' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-xl font-extrabold text-gray-900 font-sans">Bulk Import Dropper</h1>
+                <h2 className="text-xl font-extrabold text-gray-900 font-sans">Bulk Import Dropper</h2>
                 <p className="text-xs text-gray-500 mt-1">
                   Upload multiple catalog items simultaneously using structured CSV or JSON document imports.
                 </p>
@@ -518,7 +518,7 @@ export default function DashboardPage() {
           {activeTab === 'orders' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-xl font-extrabold text-gray-900">Orders Manager</h1>
+                <h2 className="text-xl font-extrabold text-gray-900">Orders Manager</h2>
                 <p className="text-xs text-gray-500 mt-1">Track orders processing pipeline and initiate payment refunds.</p>
               </div>
 
@@ -589,7 +589,7 @@ export default function DashboardPage() {
           {activeTab === 'users' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-xl font-extrabold text-gray-900">User Role Administration</h1>
+                <h2 className="text-xl font-extrabold text-gray-900">User Role Administration</h2>
                 <p className="text-xs text-gray-500 mt-1">Switch user authorizations layers and monitor email security states.</p>
               </div>
 
@@ -640,7 +640,7 @@ export default function DashboardPage() {
           {activeTab === 'reviews' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-xl font-extrabold text-gray-900">Review Moderation API</h1>
+                <h2 className="text-xl font-extrabold text-gray-900">Review Moderation API</h2>
                 <p className="text-xs text-gray-500 mt-1">Review customer text comments and hide malicious or inappropriate messages.</p>
               </div>
 

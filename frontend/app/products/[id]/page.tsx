@@ -125,13 +125,19 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const res = await apiFetch(`/products/${id}`);
-  if (!res.ok) return { title: 'Product Not Found' };
+  if (!res.ok) return { title: 'Product Not Found | I Love Shopping' };
   
   const product: Product = await res.json();
+  const name = product.name || 'Product Details';
+  const title = `${name} | I Love Shopping`;
+  const finalTitle = title.length > 59 ? `${name.slice(0, 37)}... | I Love Shopping` : title;
+  
+  const desc = product.description || '';
+  const finalDesc = desc.length > 155 ? `${desc.slice(0, 152)}...` : desc;
   
   return {
-    title: `${product.name} | MyStore`,
-    description: product.description,
+    title: finalTitle,
+    description: finalDesc,
     openGraph: {
       images: [product.images?.[0]?.url || '/mockups/placeholder-product.webp'],
     },
