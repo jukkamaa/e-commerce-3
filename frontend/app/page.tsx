@@ -128,7 +128,9 @@ export default async function Home() {
                 {category.name.includes("Phone") || category.name.includes("Mobiil") ? "📱" :
                  category.name.includes("Lapt") || category.name.includes("Tieto") ? "💻" :
                  category.name.includes("Audio") || category.name.includes("Ään") ? "🎧" :
-                 category.name.includes("Home") || category.name.includes("Koti") ? "🏠" : "📦"}
+                 category.name.includes("Home") || category.name.includes("Koti") ? "🏠" :
+                 category.name.toLowerCase().includes("gaming") ? "🎮" :
+                 category.name.toLowerCase().includes("chair") || category.name.toLowerCase().includes("furniture") ? "🪑" : "📦"}
               </div>
               <h3 className="mt-4 text-base font-bold text-gray-800 group-hover:text-blue-600">
                 {category.name}
