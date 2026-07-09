@@ -41,6 +41,15 @@ a {
 
 @media (prefers-color-scheme: dark) {
   html {
-    color-scheme: dark;
+    color-scheme: white;
   }
 }
+
+/* Ensure all input fields, textareas, and select elements have a white background and a grey outline */
+input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="range"]),
+textarea,
+select {
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+}
+
