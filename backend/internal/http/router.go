@@ -281,6 +281,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 			admin.GET("/reviews", adminHandler.ListAllReviews)
 			admin.PATCH("/reviews/:id/hide", adminHandler.HideReview)
 			admin.PATCH("/reviews/:id/show", adminHandler.ShowReview)
+			admin.DELETE("/reviews/:id", adminHandler.DeleteReview)
 		}
 	}
 

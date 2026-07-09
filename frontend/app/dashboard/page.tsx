@@ -372,6 +372,19 @@ export default function DashboardPage() {
     }
   };
 
+  const handleDeleteReview = async (id: string) => {
+    if (!confirm("Are you sure you want to permanently delete this review?")) return;
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      await api.delete(`/admin/reviews/${id}`);
+      setSuccessMsg("Review permanently deleted.");
+      fetchReviews();
+    } catch (err: any) {
+      setErrorMsg('Failed to delete review: ' + (err.response?.data?.error || err.message));
+    }
+  };
+
   // Guard loading states
   if (loading) {
     return <div className="p-8 text-center text-sm font-semibold text-gray-500">Loading admin credentials...</div>;
@@ -763,7 +776,13 @@ export default function DashboardPage() {
                               : 'bg-red-50 hover:bg-red-100 text-red-600 border-red-200'
                           }`}
                         >
-                          {r.is_hidden ? 'Approve Review' : 'Hide Review'}
+                          {r.is_hidden ? 'Approve' : 'Hide'}
+                        </button>
+                        <button
+                          onClick={() => handleDeleteReview(r.id)}
+                          className="text-xs font-bold py-1.5 px-3.5 rounded-lg border bg-white hover:bg-red-50 text-red-600 border-red-200 transition"
+                        >
+                          Delete
                         </button>
                       </div>
                     </div>

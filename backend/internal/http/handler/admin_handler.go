@@ -407,6 +407,25 @@ func (h *AdminHandler) ShowReview(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "review shown successfully"})
 }
 
+// DeleteReview handles DELETE `/api/v1/admin/reviews/:id`.
+func (h *AdminHandler) DeleteReview(c *gin.Context) {
+	id := c.Param("id")
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	err := h.svc.DeleteReview(ctx, adminUserID, id)
+	if err != nil {
+		if err == domain.ErrNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "review not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "review deleted successfully"})
+}
+
 // ListAllReviews handles GET `/api/v1/admin/reviews`.
 func (h *AdminHandler) ListAllReviews(c *gin.Context) {
 	ctx := buildRequestContext(c)

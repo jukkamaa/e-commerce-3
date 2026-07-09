@@ -51,7 +51,7 @@ fi
 # STEP 2: Run Backend Tests
 # ------------------------------------------------------------------
 echo "🧪 Step 2: Running backend test suite..."
-if ! (cd backend && go test ./...); then
+if ! (cd backend && DB_HOST=localhost go test ./...); then
   echo "❌ Deployment aborted: Backend tests failed."
   exit 1
 fi

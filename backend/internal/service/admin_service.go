@@ -377,6 +377,23 @@ func (s *AdminService) ModerateReview(ctx context.Context, adminUserID string, r
 	return nil
 }
 
+// DeleteReview deletes a review by UUID and logs it.
+func (s *AdminService) DeleteReview(ctx context.Context, adminUserID string, reviewID string) error {
+	rev, err := s.reviewRepo.GetByID(ctx, reviewID)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(rev)
+
+	err = s.reviewRepo.Delete(ctx, reviewID)
+	if err != nil {
+		return err
+	}
+
+	s.writeAuditLog(ctx, adminUserID, "review.delete", "review", &reviewID, beforeBytes, nil)
+	return nil
+}
+
 // ListOrders lists all orders for administration.
 func (s *AdminService) ListOrders(ctx context.Context) ([]domain.Order, error) {
 	return s.orderRepo.ListAll(ctx)
