@@ -51,7 +51,7 @@ func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*domain.User, 
 
 	// Query user row by email.
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, email, password_hash, role, is_email_verified, totp_enabled, created_at, updated_at
+		SELECT id, email, password_hash, role, is_email_verified, totp_enabled, is_locked, created_at, updated_at
 		FROM users
 		WHERE email = $1
 	`, email).Scan( // Scan maps data to the domain.User struct
@@ -61,6 +61,7 @@ func (r *UserRepo) GetByEmail(ctx context.Context, email string) (*domain.User, 
 		&u.Role,
 		&u.IsEmailVerified,
 		&u.TOTPEnabled,
+		&u.IsLocked,
 		&u.CreatedAt,
 		&u.UpdatedAt,
 	)
@@ -82,7 +83,7 @@ func (r *UserRepo) GetByID(ctx context.Context, id string) (*domain.User, error)
 	var u domain.User // destination struct
 
 	err := r.pool.QueryRow(ctx, `
-		SELECT id, email, NULL::text as password_hash, role, is_email_verified, totp_enabled, created_at, updated_at
+		SELECT id, email, NULL::text as password_hash, role, is_email_verified, totp_enabled, is_locked, created_at, updated_at
 		FROM users
 		WHERE id = $1
 	`, id).Scan( // Scan maps data to the domain.User struct
@@ -92,6 +93,7 @@ func (r *UserRepo) GetByID(ctx context.Context, id string) (*domain.User, error)
 		&u.Role,
 		&u.IsEmailVerified,
 		&u.TOTPEnabled,
+		&u.IsLocked,
 		&u.CreatedAt,
 		&u.UpdatedAt,
 	)
@@ -227,7 +229,7 @@ func (r *UserRepo) UpdateTOTPEnabled(ctx context.Context, userID string, enabled
 // List returns all user accounts in the database.
 func (r *UserRepo) List(ctx context.Context) ([]domain.User, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, email, role, is_email_verified, totp_enabled, created_at, updated_at
+		SELECT id, email, role, is_email_verified, totp_enabled, is_locked, created_at, updated_at
 		FROM users
 		ORDER BY created_at DESC
 	`)
@@ -245,6 +247,7 @@ func (r *UserRepo) List(ctx context.Context) ([]domain.User, error) {
 			&u.Role,
 			&u.IsEmailVerified,
 			&u.TOTPEnabled,
+			&u.IsLocked,
 			&u.CreatedAt,
 			&u.UpdatedAt,
 		)
@@ -263,6 +266,37 @@ func (r *UserRepo) UpdateRole(ctx context.Context, userID string, role string) e
 		SET role = $1, updated_at = CURRENT_TIMESTAMP
 		WHERE id = $2
 	`, role, userID)
+	if err != nil {
+		return err
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+// Delete permanently purges a user account from PostgreSQL.
+func (r *UserRepo) Delete(ctx context.Context, userID string) error {
+	res, err := r.pool.Exec(ctx, `
+		DELETE FROM users
+		WHERE id = $1
+	`, userID)
+	if err != nil {
+		return err
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+// UpdateUser modifies general profile configurations of a user.
+func (r *UserRepo) UpdateUser(ctx context.Context, userID string, email string, role string, isLocked bool) error {
+	res, err := r.pool.Exec(ctx, `
+		UPDATE users
+		SET email = $1, role = $2, is_locked = $3, updated_at = CURRENT_TIMESTAMP
+		WHERE id = $4
+	`, email, role, isLocked, userID)
 	if err != nil {
 		return err
 	}

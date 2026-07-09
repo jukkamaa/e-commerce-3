@@ -20,7 +20,7 @@ import (
 // 3. It parses standard and custom claims, checking if the token identifier (jti) is blacklisted in TokenRepo (revocation verification).
 // 4. It extracts user identity (`sub`) and role (`role`) details from the claims, setting them in the Gin context.
 // Principle: Verifying authentication credentials centrally at the middleware layer prevents unauthorized endpoint access.
-func JWTAuth(cfg config.Config, tokenRepo *repo.TokenRepo) gin.HandlerFunc {
+func JWTAuth(cfg config.Config, tokenRepo *repo.TokenRepo, userRepo *repo.UserRepo) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 
@@ -82,6 +82,13 @@ func JWTAuth(cfg config.Config, tokenRepo *repo.TokenRepo) gin.HandlerFunc {
 
 		if sub == "" { // If missing user id...
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "token missing sub"})
+			c.Abort()
+			return
+		}
+
+		u, err := userRepo.GetByID(c.Request.Context(), sub)
+		if err != nil || u.IsLocked {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "user account is locked"})
 			c.Abort()
 			return
 		}

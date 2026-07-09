@@ -42,6 +42,15 @@ export default function DashboardPage() {
     depth_metric: 10,
   });
 
+  // User Form State
+  const [showUserModal, setShowUserModal] = useState(false);
+  const [editingUser, setEditingUser] = useState<FrontendUser | null>(null);
+  const [userForm, setUserForm] = useState({
+    email: '',
+    role: '',
+    is_locked: false,
+  });
+
   // Bulk Upload State
   const [dragOver, setDragOver] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -287,7 +296,7 @@ export default function DashboardPage() {
   };
 
   // User Role actions
-  const handleRoleChange = async (userId: string, currentRole: string) => {
+	const handleRoleChange = async (userId: string, currentRole: string) => {
     const nextRole = currentRole === 'admin' ? 'user' : 'admin';
     if (!confirm(`Switch this user role to ${nextRole}?`)) return;
     setErrorMsg('');
@@ -300,6 +309,52 @@ export default function DashboardPage() {
       setErrorMsg('Failed to adjust user role: ' + (err.response?.data?.error || err.message));
     }
   };
+
+  const handleEditUserClick = (u: FrontendUser) => {
+    setEditingUser(u);
+    setUserForm({
+      email: u.email,
+      role: u.role,
+      is_locked: !!u.is_locked,
+    });
+    setShowUserModal(true);
+  };
+
+  const handleUserFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      await api.put(`/admin/users/${editingUser.id}`, userForm);
+      setSuccessMsg('User details updated successfully.');
+      setShowUserModal(false);
+      setEditingUser(null);
+      fetchUsers();
+    } catch (err: any) {
+      setErrorMsg('Failed to update user details: ' + (err.response?.data?.error || err.message));
+    }
+  };
+
+  const handleDeleteUserClick = async (userId: string, email: string) => {
+    if (user && user.id === userId) {
+      alert("Self-protection check: You cannot delete your own admin account.");
+      return;
+    }
+    if (!confirm(`Are you absolutely sure you want to permanently delete user "${email}"?\nThis action cannot be undone and will purge their account.`)) {
+      return;
+    }
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      await api.delete(`/admin/users/${userId}`);
+      setSuccessMsg('User account permanently deleted.');
+      fetchUsers();
+    } catch (err: any) {
+      setErrorMsg('Failed to delete user: ' + (err.response?.data?.error || err.message));
+    }
+  };
+
 
   // Review Moderation actions
   const handleToggleReviewHide = async (r: Review) => {
@@ -601,6 +656,7 @@ export default function DashboardPage() {
                       <th className="px-6 py-3.5">Email address</th>
                       <th className="px-6 py-3.5 text-center">Role State</th>
                       <th className="px-6 py-3.5 text-center">Security (2FA)</th>
+                      <th className="px-6 py-3.5 text-center">Lock Status</th>
                       <th className="px-6 py-3.5 text-center">Actions</th>
                     </tr>
                   </thead>
@@ -620,13 +676,34 @@ export default function DashboardPage() {
                           {u.totp_enabled ? '🔐 Active' : '🔓 Inactive'}
                         </td>
                         <td className="px-6 py-4 text-center">
-                          <button
-                            onClick={() => handleRoleChange(u.id, u.role)}
-                            className="text-xs text-blue-600 hover:text-blue-800 font-bold focus:underline"
-                            aria-label={`Toggle role for ${u.email}`}
-                          >
-                            Toggle Role
-                          </button>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            u.is_locked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'
+                          }`}>
+                            {u.is_locked ? 'LOCKED 🚫' : 'ACTIVE ✓'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-center space-x-3">
+                          {user && user.id === u.id ? (
+                            <span className="text-2xs text-gray-400 font-bold italic">Self Account (Protected)</span>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => handleEditUserClick(u)}
+                                className="text-xs text-blue-600 hover:text-blue-800 font-bold focus:underline cursor-pointer"
+                                aria-label={`Edit settings for ${u.email}`}
+                              >
+                                Edit Settings
+                              </button>
+                              <span className="text-gray-300">|</span>
+                              <button
+                                onClick={() => handleDeleteUserClick(u.id, u.email)}
+                                className="text-xs text-red-650 hover:text-red-800 font-bold focus:underline cursor-pointer"
+                                aria-label={`Permanently delete ${u.email}`}
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -837,6 +914,90 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     onClick={() => setShowProductModal(false)}
+                    className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold text-xs py-2 px-5 rounded-lg transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2 px-5 rounded-lg transition"
+                  >
+                    Save Changes
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT USER POPUP OVERLAY */}
+      {showUserModal && (
+        <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+          <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            {/* Backdrop */}
+            <div className="fixed inset-0 bg-black/60 transition-opacity" onClick={() => setShowUserModal(false)} />
+
+            {/* Centering element */}
+            <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+            <div className="inline-block align-middle bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full">
+              <form onSubmit={handleUserFormSubmit} className="p-6 sm:p-8 space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900">
+                    Edit User Profile Settings
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-1">Modify account authorization levels and active lock states.</p>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-gray-400 mb-1.5">
+                      Email Address *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={userForm.email}
+                      onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                      className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500 bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-gray-400 mb-1.5">
+                      Authorization Access Role *
+                    </label>
+                    <select
+                      value={userForm.role}
+                      onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
+                      className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500 bg-white"
+                    >
+                      <option value="user">USER</option>
+                      <option value="admin">ADMIN</option>
+                      <option value="support">SUPPORT</option>
+                      <option value="sales">SALES</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center space-x-3 pt-2">
+                    <input
+                      type="checkbox"
+                      id="is_locked"
+                      checked={userForm.is_locked}
+                      onChange={(e) => setUserForm({ ...userForm, is_locked: e.target.checked })}
+                      className="h-4.5 w-4.5 rounded-sm border-gray-300 text-red-600 focus:ring-red-500 cursor-pointer"
+                    />
+                    <label htmlFor="is_locked" className="text-sm font-semibold text-gray-900 cursor-pointer">
+                      Administrative Lock Account 🚫
+                    </label>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 border-t border-gray-150 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowUserModal(false)}
                     className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold text-xs py-2 px-5 rounded-lg transition"
                   >
                     Cancel

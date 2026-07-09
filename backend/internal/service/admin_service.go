@@ -301,6 +301,55 @@ func (s *AdminService) AssignUserRole(ctx context.Context, adminUserID string, t
 	return nil
 }
 
+// UpdateUser updates general configurations (email, role, locked status) of a user account.
+func (s *AdminService) UpdateUser(ctx context.Context, adminUserID string, targetUserID string, email string, role string, isLocked bool) error {
+	if adminUserID == targetUserID {
+		return errors.New("cannot edit details of your own admin user account")
+	}
+
+	targetUser, err := s.userRepo.GetByID(ctx, targetUserID)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(targetUser)
+
+	err = s.userRepo.UpdateUser(ctx, targetUserID, email, role, isLocked)
+	if err != nil {
+		return err
+	}
+
+	updatedUser, err := s.userRepo.GetByID(ctx, targetUserID)
+	if err != nil {
+		return err
+	}
+	afterBytes, _ := json.Marshal(updatedUser)
+
+	s.writeAuditLog(ctx, adminUserID, "user.update", "user", &targetUserID, beforeBytes, afterBytes)
+	return nil
+}
+
+// DeleteUser permanently removes a user account from the system.
+func (s *AdminService) DeleteUser(ctx context.Context, adminUserID string, targetUserID string) error {
+	if adminUserID == targetUserID {
+		return errors.New("cannot delete your own admin user account")
+	}
+
+	targetUser, err := s.userRepo.GetByID(ctx, targetUserID)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(targetUser)
+
+	err = s.userRepo.Delete(ctx, targetUserID)
+	if err != nil {
+		return err
+	}
+
+	s.writeAuditLog(ctx, adminUserID, "user.delete", "user", &targetUserID, beforeBytes, nil)
+	return nil
+}
+
+
 // ModerateReview hides or unhides a review.
 func (s *AdminService) ModerateReview(ctx context.Context, adminUserID string, reviewID string, isHidden bool) error {
 	rev, err := s.reviewRepo.GetByID(ctx, reviewID)

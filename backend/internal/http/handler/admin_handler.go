@@ -320,6 +320,55 @@ func (h *AdminHandler) AssignUserRole(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "user role updated successfully"})
 }
 
+// UpdateUser handles PUT `/api/v1/admin/users/:id`.
+func (h *AdminHandler) UpdateUser(c *gin.Context) {
+	id := c.Param("id")
+	var req struct {
+		Email    string `json:"email" binding:"required,email"`
+		Role     string `json:"role" binding:"required"`
+		IsLocked bool   `json:"is_locked"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	err := h.svc.UpdateUser(ctx, adminUserID, id, req.Email, req.Role, req.IsLocked)
+	if err != nil {
+		if err == domain.ErrNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "user updated successfully"})
+}
+
+// DeleteUser handles DELETE `/api/v1/admin/users/:id`.
+func (h *AdminHandler) DeleteUser(c *gin.Context) {
+	id := c.Param("id")
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	err := h.svc.DeleteUser(ctx, adminUserID, id)
+	if err != nil {
+		if err == domain.ErrNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "user deleted successfully"})
+}
+
+
 // HideReview handles PATCH `/api/v1/admin/reviews/:id/hide`.
 func (h *AdminHandler) HideReview(c *gin.Context) {
 	id := c.Param("id")

@@ -234,7 +234,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 
 		// --- Protected Routes Group ---
 		protected := v1.Group("/")
-		protected.Use(middleware.JWTAuth(cfg, tokenRepo)) // Guards all routes in this group.
+		protected.Use(middleware.JWTAuth(cfg, tokenRepo, userRepo)) // Guards all routes in this group.
 		{
 			protected.GET("/me", authHandler.Me) // Fetch current user profile.
 			protected.POST("/users/2fa/setup", authHandler.Setup2FA)
@@ -252,7 +252,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 
 		// --- Admin Routes Group ---
 		admin := v1.Group("/admin")
-		admin.Use(middleware.JWTAuth(cfg, tokenRepo))
+		admin.Use(middleware.JWTAuth(cfg, tokenRepo, userRepo))
 		admin.Use(middleware.RequireAdmin())
 		{
 			// Products CRUD & Upload
@@ -271,9 +271,11 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 			admin.PATCH("/orders/:id/status", adminHandler.UpdateOrderStatus)
 			admin.POST("/orders/:id/refund", adminHandler.RefundOrder)
 
-			// Users roles management
+			// Users roles and account management
 			admin.GET("/users", adminHandler.ListUsers)
 			admin.PATCH("/users/:id/role", adminHandler.AssignUserRole)
+			admin.PUT("/users/:id", adminHandler.UpdateUser)
+			admin.DELETE("/users/:id", adminHandler.DeleteUser)
 
 			// Review moderation
 			admin.GET("/reviews", adminHandler.ListAllReviews)
