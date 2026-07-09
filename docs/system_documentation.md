@@ -155,6 +155,7 @@ erDiagram
         boolean is_verified
         boolean totp_enabled
         text totp_secret_encrypted
+        boolean is_locked
         timestamptz created_at
         timestamptz updated_at
     }
@@ -546,7 +547,11 @@ Users can secure their accounts using time-based one-time passwords (TOTP):
 Administrative commands and routes under `/api/v1/admin/*` are strictly locked down:
 * **Role Verification:** Requests are blocked at the middleware layer unless their JWT token claim explicitly contains `role: "admin"`.
 * **Session-Level 2FA Enforcement:** Unlike standard users, administrators must complete a 2FA challenge at login if TOTP is configured. The backend sets the `"mfa": true` claim inside the access JWT upon validation. The `RequireAdmin` middleware verifies this signed claim to ensure the specific session has completed 2FA, eliminating repeated database checks.
-* **Context-Aware Audit Logging:** All state changes (product/category CRUD, user role updates, review moderation, order status overrides, and bulk uploads) are transactionally inserted into `admin_audit_logs`, capturing `before` and `after` state snapshots alongside request context details (client IP, User-Agent, and Request ID).
+* **Administrative User Control (Locking, Deletion, and Updates):** Admins can manage all user accounts (except their own active account, protected via self-modification checks):
+  * **Unified User Profile Update:** Admins can edit user emails, access roles (`user`, `admin`, `support`, `sales`), and toggle account lock states.
+  * **Real-time Session Lock Kill-Switch:** When an admin locks a user account (`is_locked = true`), the `JWTAuth` middleware dynamically checks the database and blocks their active JWT access token immediately, forcing an instant logout.
+  * **Cascading Delete:** Admins can permanently delete user accounts; the system cleanly cascades deletions to related addresses, carts, tokens, and verification states.
+* **Context-Aware Audit Logging:** All state changes (product/category CRUD, user profile modifications, account locks, deletions, review moderation, order status overrides, and bulk uploads) are transactionally inserted into `admin_audit_logs`, capturing `before` and `after` state snapshots alongside request context details (client IP, User-Agent, and Request ID).
 * **Bulk Product Upload:** Admin dashboards support adding products via multi-part JSON and CSV uploads. The parser runs loops, initiates database transactions, updates the index, and writes audit logs marked as `BULK_UPLOAD`.
 
 ### Anti-Bot Google reCAPTCHA
@@ -705,6 +710,7 @@ Below is the comprehensive list of backend test files and their purposes in the 
 | :--- | :--- | :--- |
 | [admin_reviews_test.go](file://...i-love-shopping3/backend/tests/admin_reviews_test.go) | `TestAdmin_ListReviews` | Verifies administrative reviews listing endpoint authentication and user email matching outputs. |
 | [admin_test.go](file://...i-love-shopping3/backend/tests/admin_test.go) | `TestAdmin_CRUD`, `TestAdmin_2FA_Enforce`, `TestAdmin_BulkUpload` | Validates secure RBAC permissions, session-level TOTP restrictions, and CSV/JSON bulk uploading. |
+| [admin_users_test.go](file://...i-love-shopping3/backend/tests/admin_users_test.go) | `TestAdmin_UserManagement` | Validates administrative user profile updating, locking/unlocking controls, and cascade account deletion. |
 | [api_integration_test.go](file://...i-love-shopping3/backend/tests/api_integration_test.go) | `TestAPIIntegration_Endpoints` | Validates end-to-end API routing, middleware execution, context propagation, and JSON responses. |
 | [cart_service_test.go](file://...i-love-shopping3/backend/tests/cart_service_test.go) | `TestCartService_DuplicatesAndSubtotals` | Verifies cart-specific business logic including item duplicates, subtotal calculations, and cart merging. |
 | [cart_test.go](file://...i-love-shopping3/backend/tests/cart_test.go) | `TestCart_FullFlow`, `TestCartService_StockValidation` | Validates complete lifecycle cart changes, item addition/subtraction, and thread-safe stock validation locks. |
