@@ -40,6 +40,9 @@ jobs:
       - name: Run Tests
         run: go test -v ./... # Run all unit tests with verbose output
 
+      - name: Validate migrations (non-destructive check)
+        run: chmod +x ../infra/scripts/lint_migrations.sh && ../infra/scripts/lint_migrations.sh
+
   # ------------------------------------------------------------------
   # JOB 2: FRONTEND QUALITY CHECKS
   # Runs linting and builds the Next.js frontend to catch build errors.
@@ -100,3 +103,19 @@ jobs:
           context: ./frontend # Build context is the frontend directory
           push: false # Validate build only, do not push to registry yet
           tags: ecommerce-frontend:test
+
+      - name: Run Snyk to check Backend image for vulnerabilities
+        uses: snyk/actions/docker@master
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          image: ecommerce-backend:test
+
+      - name: Run Snyk to check Frontend image for vulnerabilities
+        uses: snyk/actions/docker@master
+        continue-on-error: true
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          image: ecommerce-frontend:test

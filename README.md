@@ -31,6 +31,10 @@ A secure, high-performance, and fully observable Business-to-Consumer (B2C) e-co
 - [🧪 Running Automated Tests](#-running-automated-tests)
   - [How to Run the Test Suite](#how-to-run-the-test-suite)
   - [Running Specific Tests (Recommended)](#running-specific-tests-recommended)
+- [🔄 CI/CD Pipeline & Deployment Orchestration](#-cicd-pipeline--deployment-orchestration)
+  - [Migration Compatibility Check](#migration-compatibility-check)
+  - [Local Safe Deployment & Tag Rotation](#local-safe-deployment--tag-rotation)
+  - [Simulating a Failed Deployment and Rollback](#simulating-a-failed-deployment-and-rollback)
 
 ---
 
@@ -542,3 +546,47 @@ The simulation registers user emails and guest checkouts with the prefix `sim_us
 This script:
 1. Re-increments the product catalog `stock_qty` by summing up all stock decremented by simulated checkouts.
 2. Purges all simulated users, reviews, helpfulness votes, payments, orders, addresses, and carts in a single transaction.
+
+---
+
+## 🔄 CI/CD Pipeline & Deployment Orchestration
+
+Automated validation pipelines prevent broken builds and destructive database schemas from reaching users. The configuration supports both GitHub Actions and local execution.
+
+### Migration Compatibility Check
+A database migration compatibility check runs automatically as part of the validation pipeline to enforce non-destructive schema changes (e.g. preventing `DROP COLUMN` or `DROP TABLE` statements on `.up.sql` migration scripts).
+
+You can run the checker manually at any time:
+```bash
+./infra/scripts/lint_migrations.sh
+```
+If a destructive migration is genuinely required, append the `-- allow-destructive` comment on the SQL line to bypass the check.
+
+### Local Safe Deployment & Tag Rotation
+The project includes a local deployment orchestrator that builds the frontend/backend code, manages image rotation, verifies deployment health, and executes automated rollbacks.
+
+To run a safe local release:
+```bash
+./infra/scripts/deploy.sh
+```
+
+This script automates the following workflow:
+1. **Validates migrations** via `lint_migrations.sh`.
+2. **Runs automated backend test suites**.
+3. **Builds new Docker images** with temporary tags (`:deploy-temp`).
+4. **Starts new containers** in the background.
+5. **Performs smoke health checks** by querying `GET https://localhost:8080/healthz` over TLS.
+6. **Rotates and Promotes tags** upon success:
+   - Rotates local image tags (retaining the last 3 stable images: `:latest`, `:previous-1`, `:previous-2`).
+   - Promotes the new release as `:latest`.
+   - Cleans up temporary build files.
+
+### Simulating a Failed Deployment and Rollback
+To verify and demonstrate the automated rollback strategy rules:
+1. Run the script with the failure simulation flag:
+   ```bash
+   ./infra/scripts/deploy.sh --simulate-failure
+   ```
+2. The script will build the release and start the containers while intentionally injecting invalid database connection parameters to the API container.
+3. The post-deployment smoke check will fail all 15 attempts.
+4. The rollback job will trigger automatically, re-mapping the running container tags to the previous stable release (`:latest`), restoring health immediately.
