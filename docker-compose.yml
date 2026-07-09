@@ -155,6 +155,7 @@ services:
 
   api:
     build: ./backend # Build context from backend folder
+    image: ecommerce-api:${API_IMAGE_TAG:-latest}
     container_name: ecommerce-api
     env_file:
       - .env
@@ -167,6 +168,7 @@ services:
         condition: service_completed_successfully
     environment:
       POSTGRES_PORT: 5432 # Override env file (which has 5433 for host) to use internal port
+      DB_HOST: ${DB_HOST:-postgres}
   
   frontend:
     build: 
@@ -175,6 +177,7 @@ services:
         NEXT_PUBLIC_API_URL: https://localhost:${API_PORT}
         NEXT_PUBLIC_RECAPTCHA_SITE_KEY: ${NEXT_PUBLIC_RECAPTCHA_SITE_KEY}
         NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}
+    image: ecommerce-frontend:${FRONTEND_IMAGE_TAG:-latest}
     container_name: ecommerce-frontend
     env_file:
       - .env
