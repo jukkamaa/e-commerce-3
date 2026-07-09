@@ -79,6 +79,7 @@ The platform fully implements robust B2C e-commerce checkout and order processin
 8. **Order Filtering & Sorting:** Allows users to filter their order history list by status and sort by placement date (newest first / oldest first) directly within their account dashboard.
 9. **Reliable RabbitMQ Queue Architecture:** Connects to RabbitMQ with a Dead Letter Exchange (`commerce.dlx`) and Dead Letter Queue (`commerce.dlq`) routing failures (e.g. SMTP downtimes) via `Nack(requeue=false)` to ensure no events are lost.
 10. **Automated Verification:** Verified by a suite of 33 tests (Unit, Integration, and Security) covering cart services, pricing calculations, authentication, review moderation listing, and DLQ routing.
+11. **Bulk Catalog Upload:** Admin interface supports uploading structured JSON and CSV files to bulk insert products, verifying schema validations, non-negative stock quantities, positive prices, and category constraints in a single database transaction.
 
 ---
 

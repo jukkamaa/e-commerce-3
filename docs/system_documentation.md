@@ -554,6 +554,26 @@ Administrative commands and routes under `/api/v1/admin/*` are strictly locked d
 * **Context-Aware Audit Logging:** All state changes (product/category CRUD, user profile modifications, account locks, deletions, review moderation, order status overrides, and bulk uploads) are transactionally inserted into `admin_audit_logs`, capturing `before` and `after` state snapshots alongside request context details (client IP, User-Agent, and Request ID).
 * **Bulk Product Upload:** Admin dashboards support adding products via multi-part JSON and CSV uploads. The parser runs loops, initiates database transactions, updates the index, and writes audit logs marked as `BULK_UPLOAD`.
 
+### Bulk Product Catalog Upload (JSON & CSV)
+The platform provides a bulk catalog upload endpoint to allow administrators to insert large numbers of products simultaneously:
+* **Endpoint:** `POST /api/v1/admin/products/upload`
+* **Authorization:** Requires role `admin` and verified session-level 2FA (`mfa: true`).
+* **Request Payload:** Form-data multipart upload with a key named `file`.
+
+#### File Type Formats and Parsing Logic
+1. **JSON Parser:** Parses a JSON array of product objects directly into the domain product model.
+2. **CSV Parser:** Parses a comma-separated values file. The headers are case-insensitive and mapped as follows:
+   * **Required Columns:** `name`, `description`, `price`
+   * **Optional Columns:** `stock_qty` (or `stock`), `category_id`, `brand`, `attributes` (raw JSON string with escaped quotes, e.g., `"{""color"":""Carbon""}"`), metric/imperial weights and dimensions (`weight_metric`, `width_metric`, `height_metric`, `depth_metric`, `weight_imperial`, `width_imperial`, `height_imperial`, `depth_imperial`), and `image_urls` (a comma-separated list of image URLs).
+
+- You can find sample JSON and CSV files in the [backend/sample_files](file://...i-love-shopping3/docs/templates) directory.
+
+#### Transactional Integrity & Sync
+* **Database Atomicity:** All insertions are executed within a single database transaction. If any validation fails (e.g., negative stock quantity, non-positive price, or non-existent `category_id`), the entire upload is immediately rolled back, leaving the database state pristine.
+* **Search Engine Sync:** For each successfully uploaded product, the backend issues a `product.changed` event to RabbitMQ, triggering the background indexer worker to dynamically sync the new catalog data to Elasticsearch.
+* **Audit Trail:** A `BULK_UPLOAD` entry is written to `admin_audit_logs` storing the serialized list of all successfully imported products.
+
+
 ### Anti-Bot Google reCAPTCHA
 User registration is protected by Google reCAPTCHA v2. The frontend renders the widget, and the backend verifies the client token before processing registration details.
 
