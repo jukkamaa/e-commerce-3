@@ -59,7 +59,7 @@ function ResetPasswordContent() {
     if (success) {
         return (
             <div className="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8 text-center">
-                <h2 className="text-2xl font-bold tracking-tight text-green-600">Password Reset Successful!</h2>
+                <h1 className="text-2xl font-bold tracking-tight text-green-600">Password Reset Successful!</h1>
                 <p className="mt-4 text-gray-600">Redirecting to login page...</p>
             </div>
         );
@@ -68,7 +68,7 @@ function ResetPasswordContent() {
     return (
         <div className="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8">
             <div className="sm:mx-auto sm:w-full sm:max-w-sm text-center">
-                <h2 className="text-2xl font-bold tracking-tight text-gray-900">Set new password</h2>
+                <h1 className="text-2xl font-bold tracking-tight text-gray-900">Set new password</h1>
             </div>
 
             <div className="mt-10 sm:mx-auto sm:w-full sm:max-w-sm">

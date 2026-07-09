@@ -2,21 +2,36 @@
 
 This document contains the complete system documentation for the Business-to-Consumer (B2C) e-commerce platform. It explains the high-level architecture, database schema, payment flow, messaging topology, security controls, observability stack, and testing strategy.
 
+## Table of Contents
+* [1. System Overview & Technology Stack](#1-system-overview--technology-stack)
+* [2. High-Level System Architecture](#2-high-level-system-architecture)
+* [3. Database Schema & ERD](#3-database-schema--erd)
+* [4. Checkout & Payment Flow (PCI DSS Compliant)](#4-checkout--payment-flow-pci-dss-compliant)
+* [5. Asynchronous Messaging & RabbitMQ Topology](#5-asynchronous-messaging--rabbitmq-topology)
+* [6. Security Architecture & Controls](#6-security-architecture--controls)
+* [7. Elasticsearch Integration (Advanced Search)](#7-elasticsearch-integration-advanced-search)
+* [8. User Reviews & Ratings](#8-user-reviews--ratings)
+* [9. Accessibility (WCAG 2.1) & SEO Compliance](#9-accessibility-wcag-21--seo-compliance)
+* [10. Observability, Tracing & Metrics Stack](#10-observability-tracing--metrics-stack)
+* [11. CI/CD Pipeline & Rollback Strategy](#11-cicd-pipeline--rollback-strategy)
+* [12. Testing and Verification Strategy](#12-testing-and-verification-strategy)
+
 ---
 
 ## 1. System Overview & Technology Stack
 
-The platform is designed with a decoupled client-server architecture, using a modern single-page frontend application, a fast REST API backend, an event-driven messaging layer, and a comprehensive observability suite.
+The platform is designed with a decoupled client-server architecture, using a modern single-page frontend application, a fast REST API backend, an event-driven messaging layer, and a comprehensive search and observability suite.
 
 ### Technology Stack
 * **Frontend:** Next.js 14+ (App Router), React, TypeScript, and Custom Vanilla CSS (for performance and responsiveness).
 * **Backend:** Go 1.25, Gin Web Framework, `pgx` PostgreSQL connection pool driver.
 * **Database:** PostgreSQL 16 (relational storage, constraints, transaction management).
-* **Message Broker:** RabbitMQ (decoupled asynchronous queues, dead-letter routing).
+* **Search Engine:** Elasticsearch 8.x (fuzzy search engine and prefix autocomplete suggestions).
+* **Message Broker:** RabbitMQ (decoupled asynchronous queues, dead-letter routing, Elasticsearch sync).
 * **Mail Catcher:** Mailpit (local SMTP service capturing outbound confirmation/verification emails).
 * **Observability Suite:** 
-  * **Grafana:** Visualization dashboard.
-  * **Prometheus:** Custom application metrics.
+  * **Grafana:** Dashboard visualizations and telemetry alerting.
+  * **Prometheus:** Custom application metrics exporter.
   * **Loki:** Structured log aggregation.
   * **Tempo:** Distributed tracing storage (via OpenTelemetry).
 
@@ -24,7 +39,7 @@ The platform is designed with a decoupled client-server architecture, using a mo
 
 ## 2. High-Level System Architecture
 
-The following diagram illustrates how components communicate with each other. The Next.js frontend interacts with the Go API backend. Telemetry is collected by Prometheus, Loki, and Tempo, and visualized in Grafana. Decoupled tasks are published to RabbitMQ and consumed by backend worker goroutines.
+The following diagram illustrates how components communicate with each other. The Next.js frontend interacts with the Go API backend. Telemetry is collected by Prometheus, Loki, and Tempo, and visualized in Grafana. Decoupled tasks are published to RabbitMQ and consumed by backend worker goroutines, which update PostgreSQL and synchronize catalog updates to Elasticsearch.
 
 ```mermaid
 graph TD
@@ -50,6 +65,8 @@ graph TD
             AuthSvc["Auth Service"]
             CartSvc["Cart Service"]
             MailSvc["Mail Service"]
+            ReviewSvc["Review Service"]
+            SearchSvc["Search Service"]
         end
 
         subgraph Repo ["Data Access Layer"]
@@ -59,17 +76,20 @@ graph TD
         subgraph EventHandlers ["Queue Subscribers"]
             PaymentConsumer["Payment Consumer"]
             EmailConsumer["Email Consumer"]
+            SearchIndexer["Search Indexer Worker"]
         end
 
         GinAPI --> Services
         Services --> DB_Repo
         PaymentConsumer --> Services
         EmailConsumer --> Services
+        SearchIndexer --> Services
     end
 
     %% External Infrastructure
     subgraph Infrastructure ["Infrastructure Core"]
         PostgreSQL[("PostgreSQL 16 Database")]
+        Elasticsearch[("Elasticsearch Engine")]
         RabbitMQ[["RabbitMQ Message Broker"]]
         Mailpit["✉️ Mailpit SMTP Catcher"]
         StripeAPI["💳 Stripe API (External Payment Gateway)"]
@@ -94,20 +114,23 @@ graph TD
     
     DB_Repo -->|SQL / Transactions| PostgreSQL
     Services -->|HTTP requests| StripeAPI
+    Services -->|Search Queries| Elasticsearch
     
     %% Queue Routing
     Services -->|Publish Events| RabbitMQ
     RabbitMQ -->|Deliver message| PaymentConsumer
     RabbitMQ -->|Deliver message| EmailConsumer
+    RabbitMQ -->|Deliver message| SearchIndexer
+    SearchIndexer -->|Upsert Document| Elasticsearch
     
     %% Email Delivery
     MailSvc -->|SMTP| Mailpit
     EmailConsumer -->|SMTP| Mailpit
 
     %% Telemetry hooks
-    GinAPI & Services & PaymentConsumer -.->|OTLP Traces| Tempo
+    GinAPI & Services & PaymentConsumer & SearchIndexer -.->|OTLP Traces| Tempo
     GinAPI & Services -.->|Metrics Scraping| Prometheus
-    GinAPI & Services & PaymentConsumer -.->|Structured Logs| Loki
+    GinAPI & Services & PaymentConsumer & SearchIndexer -.->|Structured Logs| Loki
 ```
 
 ---
@@ -369,6 +392,11 @@ The application utilizes **Stripe Elements** to achieve this:
 ### Address Validation & Separate Billing
 Prior to card tokenization, the frontend checkout collects and validates shipping and billing addresses separately (confirming postal code lengths and standard phone formatting). Both validated objects are posted to the backend within the order creation payload to ensure clean order delivery routing.
 
+### Dual-Layer Input Validation
+Inputs are checked on both the client (for fast feedback) and the server (for security):
+* **Syntactic Checks:** Validate formatting using regular expressions inside `util/validate.go` for emails, country codes (ISO format), telephone digits, and postal codes.
+* **Semantic Checks:** Assert that quantities do not request negative counts, prices exceed positive bounds, and category ids refer to active listings.
+
 ### Payment & Order Lifecycle Sequence
 The checkout sequence occurs in two stages: **synchronous checkout initiation** and **asynchronous fulfillment/email notification**.
 
@@ -452,6 +480,7 @@ The application decouples long-running operations (like stock deductions, cart c
 * **Queues & Bindings:**
   1. `payment.status` queue bound with routing key `payment.status`.
   2. `email.notifications` queue bound with routing key `email.notifications`.
+  3. `product.changed` queue bound with routing key `product.changed` (handles index updates for Elasticsearch).
 * **DLX (Dead Letter Exchange):** `commerce.dlx` (Fanout Exchange).
 * **DLQ (Dead Letter Queue):** `commerce.dlq` bound to `commerce.dlx`.
 
@@ -463,13 +492,16 @@ flowchart TD
     
     Q_Payment["payment.status (Queue)"]
     Q_Email["email.notifications (Queue)"]
+    Q_Search["product.changed (Queue)"]
     Q_DLQ["commerce.dlq (Dead Letter Queue)"]
     
     Exchange -->|routing: payment.status| Q_Payment
     Exchange -->|routing: email.notifications| Q_Email
+    Exchange -->|routing: product.changed| Q_Search
     
     Q_Payment -.->|Process Fails: Nack requeue=false| DLX
     Q_Email -.->|Process Fails: Nack requeue=false| DLX
+    Q_Search -.->|Process Fails: Nack requeue=false| DLX
     
     DLX --> Q_DLQ
 ```
@@ -486,6 +518,16 @@ If consumer processing fails (for example, if the database is temporarily locked
 ## 6. Security Architecture & Controls
 
 The system implements a **secure-by-default** model to prevent credential theft, session hijacking, and automated abuse.
+
+### HTTPS Setup (Local TLS)
+All web traffic is encrypted using HTTPS.
+* **Certificate:** Local development and testing run secure connections via self-signed TLS certificates (`backend/cert.pem` and `backend/key.pem`) generated via `openssl req -x509`.
+* **Server Binding:** The Gin engine is configured to bind using `http.ListenAndServeTLS` to ensure secure data transit.
+
+### Token Bucket Rate Limiting (Gin Middleware)
+All public endpoints are guarded by a custom rate-limiter middleware:
+* **Implementation:** Leverages `golang.org/x/time/rate` inside middleware to run a Token Bucket algorithm mapping client IP addresses.
+* **Behavior:** Blocks abusive scraping and DoS vectors by returning `429 Too Many Requests` when limits are exceeded.
 
 ### Access Token Storage & Rotation (XSS Prevention)
 * **JWT Access Tokens:** Stored strictly in **frontend memory** (`auth.ts`). They are never saved in `localStorage` or `sessionStorage`, making it impossible for malicious scripts to steal them via Cross-Site Scripting (XSS).
@@ -505,32 +547,79 @@ Administrative commands and routes under `/api/v1/admin/*` are strictly locked d
 * **Role Verification:** Requests are blocked at the middleware layer unless their JWT token claim explicitly contains `role: "admin"`.
 * **Session-Level 2FA Enforcement:** Unlike standard users, administrators must complete a 2FA challenge at login if TOTP is configured. The backend sets the `"mfa": true` claim inside the access JWT upon validation. The `RequireAdmin` middleware verifies this signed claim to ensure the specific session has completed 2FA, eliminating repeated database checks.
 * **Context-Aware Audit Logging:** All state changes (product/category CRUD, user role updates, review moderation, order status overrides, and bulk uploads) are transactionally inserted into `admin_audit_logs`, capturing `before` and `after` state snapshots alongside request context details (client IP, User-Agent, and Request ID).
+* **Bulk Product Upload:** Admin dashboards support adding products via multi-part JSON and CSV uploads. The parser runs loops, initiates database transactions, updates the index, and writes audit logs marked as `BULK_UPLOAD`.
 
 ### Anti-Bot Google reCAPTCHA
 User registration is protected by Google reCAPTCHA v2. The frontend renders the widget, and the backend verifies the client token before processing registration details.
 
 ---
 
-## 7. Observability, Tracing & Metrics Stack
+## 7. Elasticsearch Integration (Advanced Search)
 
-Telemetry is built in from the ground up, allowing developers to monitor the health and performance of the e-commerce engine.
+To support autocomplete suggestions and fuzzy text lookups at scale, the database search is supplemented by **Elasticsearch 8.x**.
+
+### Search Sync Architecture
+All catalog modifications (additions, updates, deletions) trigger synchronization across databases.
+* **Event Dispatch:** Go backend updates PostgreSQL and simultaneously publishes a `product.changed` event to RabbitMQ.
+* **Sync Consumer:** An asynchronous indexer subscriber worker (`indexer_worker.go`) picks up the queue message and fires upsert requests directly against the Elasticsearch HTTP API to refresh index files.
+
+```mermaid
+flowchart LR
+    AdminUI["Admin panel UI"] -->|Update product| BackendAPI["Go API Backend"]
+    BackendAPI -->|SQL Save| DB[(PostgreSQL)]
+    BackendAPI -->|Publish product.changed| RMQ[["RabbitMQ Exchange"]]
+    RMQ -->|Deliver event| Worker["Indexer Consumer Worker"]
+    Worker -->|Upsert Document| ES[(Elasticsearch)]
+```
+
+### Search API Endpoints
+* **Faceted Search (`GET /api/v1/products?q=...`):** Performs fuzzy multi-match queries over title, description, and brand, applying filters for rating brackets, price margins, categories, and brand tags.
+* **Autocomplete suggestions (`GET /api/v1/products/suggestions?q=...`):** Uses prefix completion matching to return fast matching suggestions as the user types.
+
+---
+
+## 8. User Reviews & Ratings
+
+A dynamic product feedback loop is built directly into the catalog pages:
+* **Interactive Star Rating:** Product detail pages display dynamic user star scores. Form submissions reject rating scales outside the 1-5 range.
+* **Average Calculations:** Average ratings are computed dynamically:
+  ```sql
+  SELECT COALESCE(AVG(rating), 0.0) FROM reviews WHERE product_id = $1 AND is_hidden = false;
+  ```
+* **Helpfulness Voting:** Authenticated users can vote reviews as helpful (👍). The total count is calculated and reviews can be sorted by helpfulness totals:
+  ```sql
+  SELECT COUNT(*) FROM review_votes WHERE review_id = $1 AND is_helpful = true;
+  ```
+* **Endpoints:**
+  * `POST /api/v1/products/:id/reviews` — Write a text review and star score.
+  * `GET /api/v1/products/:id/reviews` — Retrieve lists sorted by helpfulness score.
+  * `POST /api/v1/reviews/:id/vote` — Toggle helpful vote (limited to 1 vote per user).
+
+---
+
+## 9. Accessibility (WCAG 2.1) & SEO Compliance
+
+### Accessibility (WCAG Level A Compliance)
+The storefront meets accessibility rules for screen reader and keyboard-only layouts:
+* **Keyboard Navigation:** Forms, inputs, buttons, and links use logical tab index ordering and keep focus indicators visible.
+* **Screen Reader Helpers:** Decorative actions feature structural `aria-label` tags.
+* **Font Scale Zooming:** Styling elements rely on relative `rem` units, allowing text layout structure to remain readable and fully legible at 200% zoom.
+* **Descriptive Alt Text:** Media elements require valid `alt` descriptions to identify product attributes.
+
+### SEO Best Practices
+All catalog and public pages adhere to structural metadata requirements:
+* **Descriptive Title Tags:** Kept strictly under 60 characters with the core brand suffix: `[Page Title] | I Love Shopping`.
+* **Meta Summaries:** Product and listing pages provide page-specific descriptions under 160 characters.
+* **Single H1 Headings:** Every page layout is structured to contain exactly one unique `<h1>` heading.
+
+---
+
+## 10. Observability, Tracing & Metrics Stack
 
 ### OpenTelemetry (OTel) Distributed Tracing
 Distributed tracing tracks requests across boundaries.
 * **Context Propagation:** When the frontend issues a fetch request, it passes trace context headers (e.g. W3C traceparent). The Go backend extracts this trace id to correlate frontend and backend logs.
 * **RabbitMQ Context Preservation:** When the backend publishes a message to RabbitMQ, it injects trace context details into the AMQP headers. The consumer worker extracts these headers on delivery and spins up a child trace span, preserving the trace path.
-
-```mermaid
-flowchart LR
-    NextJS["Next.js Frontend"]
-    Gin["Gin REST HTTP API"]
-    RMQ["RabbitMQ Queue"]
-    Worker["Async Worker Task"]
-
-    NextJS -->|TraceContext HTTP Headers| Gin
-    Gin -->|TraceContext AMQP Headers| RMQ
-    RMQ -->|Read headers & trace span| Worker
-```
 
 ### Custom Prometheus Metrics
 The application exposes an endpoint `/metrics` scraped by Prometheus. Custom metrics include:
@@ -538,9 +627,59 @@ The application exposes an endpoint `/metrics` scraped by Prometheus. Custom met
 * `ecommerce_payment_processed_total` (Counter Vector): Labeled by `status` (success/failed) and `provider` (stripe) to monitor payment success rates.
 * `ecommerce_order_processing_latency_seconds` (Histogram): Tracks time elapsed from queue delivery to inventory deduction and cart clearing.
 
+### Grafana Dashboards
+The visualization suite includes 4 dashboards provisioned via JSON files:
+1. **Business BI:** Visualizes total revenues, order counts, checkout success rates, and top-selling product categories.
+2. **Customer Experience:** Charts average ratings, reviews written per day, helpful voting volumes, and shopping cart abandonments.
+3. **Technical Performance:** Monitors HTTP latency curves, CPU utilization, database connection pool statistics, and RabbitMQ message ingestion rates.
+4. **Security & Audit Logs:** Tracks authorization errors (401/403), failed admin 2FA entries, and rate limiter block triggers.
+
+### Prometheus Alerting Rules
+Automated alerts trigger under the following operational failures:
+* `HighCheckoutLatency` — Triggered when checkout API response duration exceeds 2 seconds for p90 requests over 5 minutes.
+* `AuthFailureSpike` — Triggered when authentication errors exceed 15% of total calls within a 2-minute sliding window.
+* `DatabaseOffline` — Triggered when database health checks fail continuously for 1 minute.
+
+### Load Testing & Synthetic Traffic
+* **k6 Integration:** Running `load_test.js` triggers synthetic browser traffic paths (catalog browse, fuzzy query, add to cart, and guest checkout).
+* **Targets Enforced:** 90% of page requests complete within 2 seconds, maintaining error rates below 5% with up to 50 concurrent users.
+
 ---
 
-## 8. Testing and Verification Strategy
+## 11. CI/CD Pipeline & Rollback Strategy
+
+### CI/CD Pipeline Workflow
+Code changes are integrated and tested automatically in GitHub Actions:
+```mermaid
+flowchart TD
+    PR["Pull Request / Merge"]
+    Lint["Run Code Linters (ESLint / Go Vet)"]
+    Test["Run Automated Test Suites"]
+    Snyk["Snyk Container Scan (Vulnerabilities)"]
+    Migrate["Validate Migration Schemas"]
+    Deploy["Build & Deploy Production Image"]
+    Smoke{"Smoke Checks Pass?"}
+    Rollback["Rollback to Last Stable Tag"]
+    Success["Release Complete"]
+
+    PR --> Lint
+    Lint --> Test
+    Test --> Snyk
+    Snyk --> Migrate
+    Migrate --> Deploy
+    Deploy --> Smoke
+    Smoke -->|Yes| Success
+    Smoke -->|No| Rollback
+```
+
+### Rollback Strategy Rules
+1. **Image Retention:** Keep the last 3 stable build images tagged in the container registry (e.g. `ecommerce-backend:v1.2.0`, `ecommerce-backend:v1.2.0-previous`).
+2. **Smoke Check Trigger:** If post-deployment smoke tests (`GET /healthz`) fail or error rates spike above 5%, the pipeline automatically re-maps tags to the previous stable release.
+3. **Database Migration Safety:** Database updates must be backward-compatible (non-destructive). Columns must never be dropped to ensure rollback states do not crash.
+
+---
+
+## 12. Testing and Verification Strategy
 
 The application includes a comprehensive test suite of **33 automated tests** covering multiple layers:
 
@@ -560,26 +699,29 @@ The application includes a comprehensive test suite of **33 automated tests** co
 * **DLQ Routing (`rabbitmq_dlq_test.go`):** Publishes a message that triggers a consumer error. Asserts that the consumer issues a `Nack(requeue=false)` and that RabbitMQ routes the failed message to `commerce.dlq`.
 
 ### Complete Test Registry
-Below is the comprehensive list of backend test files and their purposes in the [backend/tests](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests) directory:
+Below is the comprehensive list of backend test files and their purposes in the [backend/tests](file://..i-love-shopping3/backend/tests) directory:
 
 | Test File | Test Targets / Functions | Verification Purpose |
 | :--- | :--- | :--- |
-| [admin_reviews_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping3/backend/tests/admin_reviews_test.go) | `TestAdmin_ListReviews` | Verifies administrative reviews listing endpoint authentication and user email matching outputs. |
-| [api_integration_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/api_integration_test.go) | `TestAPIIntegration_Endpoints` | Validates end-to-end API routing, middleware execution, context propagation, and JSON responses. |
-| [cart_service_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/cart_service_test.go) | `TestCartService_DuplicatesAndSubtotals` | Verifies cart-specific business logic including item duplicates, subtotal calculations, and cart merging. |
-| [cart_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/cart_test.go) | `TestCart_FullFlow`, `TestCartService_StockValidation` | Validates complete lifecycle cart changes, item addition/subtraction, and thread-safe stock validation locks. |
-| [checkout_flow_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/checkout_flow_test.go) | `TestCheckoutFlow_RegistrationAndAuth`, `TestCheckoutFlow_CheckoutAndPayment` | Simulates guest user flow: registration, auth token retrieval, checkout validation, order placement, and email dispatch. |
-| [encryption_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/encryption_test.go) | `TestEncryptionAtRest` | Asserts that sensitive columns (email, addresses) are encrypted in the database and transparently decrypted in models. |
-| [faceted_search_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/faceted_search_test.go) | `TestFacetedSearchAndSuggestions` | Verifies database search query filters, category facets, and search suggestion completions. |
-| [jwt_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/jwt_test.go) | `TestJWT_TokenHandling` | Verifies JWT access token generation, claims validation, and signature verification. |
-| [order_calc_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/order_calc_test.go) | `TestOrderCalc_Pricing` | Validates tax/VAT computations (e.g. 24% VAT), shipping tier fees, and grand total calculations. |
-| [order_management_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/order_management_test.go) | `TestOrderManagement_SelfServiceCancel_PendingPayment`, `TestOrderManagement_SelfServiceCancel_Paid_RollbackStock`, `TestOrderManagement_AdminTransitions_BlockCancelOnShipped`, `TestOrderManagement_PaymentRetryFlow` | Verifies state machine transitions for orders: cancellation by users, inventory restoration upon cancel, shipping limits, and retrying payment. |
-| [order_payment_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/order_payment_test.go) | `TestOrderPayment_RealSuccess`, `TestOrderPayment_RealExpiredCard`, `TestOrderPayment_Idempotence`, `TestOrderPayment_StripeAPIDown_Rollback`, `TestOrderPayment_MismatchedIntent`, `TestOrderPayment_ConcurrentCheckout_LastItem` | Simulates payment flows: successful Stripe intents, expired cards, payment retry, idempotency keys, downstream rollbacks, and checkout race conditions. |
-| [product_dimensions_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/product_dimensions_test.go) | `TestProductRepo_DimensionsAndWeights` | Verifies product package details (width, length, height, weight) used in shipping calculations. |
-| [product_model_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/product_model_test.go) | `TestProductModel_Properties` | Asserts structural integrity and serialization tags of product models. |
-| [product_repo_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/product_repo_test.go) | `TestProductRepo_List` | Verifies SQL database querying logic for listing and retrieving products. |
-| [product_sorting_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/product_sorting_test.go) | `TestProductRepo_SortByRating`, `TestProductRepo_SortByRelevance` | Asserts correct ordering of products based on query relevance scores and average ratings. |
-| [rabbitmq_dlq_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/rabbitmq_dlq_test.go) | `TestRabbitMQ_DLQ_Routing` | Verifies that consumer processing failures trigger a Nack without requeue and route to the DLQ exchange. |
-| [security_input_validation_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/security_input_validation_test.go) | `TestSecurity_InputValidation` | Asserts that input sanitization functions correctly reject or neutralize XSS payloads. |
-| [token_repo_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/token_repo_test.go) | `TestTokenRepo_Blacklist` | Verifies the token revocation registry used to implement refresh token rotation and revoke stolen tokens. |
-| [validation_test.go](file:///home/jukka/koodSisu/AFS%20module/i-love-shopping2/backend/tests/validation_test.go) | `TestValidation_Email`, `TestValidation_Password`, `TestValidation_CountryCode`, `TestValidation_PostalCode`, `TestValidation_Phone` | Validates regex patterns and domain-specific rules for client input parameters. |
+| [admin_reviews_test.go](file://...i-love-shopping3/backend/tests/admin_reviews_test.go) | `TestAdmin_ListReviews` | Verifies administrative reviews listing endpoint authentication and user email matching outputs. |
+| [admin_test.go](file://...i-love-shopping3/backend/tests/admin_test.go) | `TestAdmin_CRUD`, `TestAdmin_2FA_Enforce`, `TestAdmin_BulkUpload` | Validates secure RBAC permissions, session-level TOTP restrictions, and CSV/JSON bulk uploading. |
+| [api_integration_test.go](file://...i-love-shopping3/backend/tests/api_integration_test.go) | `TestAPIIntegration_Endpoints` | Validates end-to-end API routing, middleware execution, context propagation, and JSON responses. |
+| [cart_service_test.go](file://...i-love-shopping3/backend/tests/cart_service_test.go) | `TestCartService_DuplicatesAndSubtotals` | Verifies cart-specific business logic including item duplicates, subtotal calculations, and cart merging. |
+| [cart_test.go](file://...i-love-shopping3/backend/tests/cart_test.go) | `TestCart_FullFlow`, `TestCartService_StockValidation` | Validates complete lifecycle cart changes, item addition/subtraction, and thread-safe stock validation locks. |
+| [checkout_flow_test.go](file://...i-love-shopping3/backend/tests/checkout_flow_test.go) | `TestCheckoutFlow_RegistrationAndAuth`, `TestCheckoutFlow_CheckoutAndPayment` | Simulates guest user flow: registration, auth token retrieval, checkout validation, order placement, and email dispatch. |
+| [encryption_test.go](file://...i-love-shopping3/backend/tests/encryption_test.go) | `TestEncryptionAtRest` | Asserts that sensitive columns (email, addresses) are encrypted in the database and transparently decrypted in models. |
+| [faceted_search_test.go](file://...i-love-shopping3/backend/tests/faceted_search_test.go) | `TestFacetedSearchAndSuggestions` | Verifies database search query filters, category facets, and search suggestion completions. |
+| [jwt_test.go](file://...i-love-shopping3/backend/tests/jwt_test.go) | `TestJWT_TokenHandling` | Verifies JWT access token generation, claims validation, and signature verification. |
+| [main_test.go](file://...i-love-shopping3/backend/tests/main_test.go) | `TestMain` | Initializes the mock test environment, database tables, and queues. |
+| [order_calc_test.go](file://...i-love-shopping3/backend/tests/order_calc_test.go) | `TestOrderCalc_Pricing` | Validates tax/VAT computations (e.g. 24% VAT), shipping tier fees, and grand total calculations. |
+| [order_management_test.go](file://...i-love-shopping3/backend/tests/order_management_test.go) | `TestOrderManagement_SelfServiceCancel_PendingPayment`, `TestOrderManagement_SelfServiceCancel_Paid_RollbackStock`, `TestOrderManagement_AdminTransitions_BlockCancelOnShipped`, `TestOrderManagement_PaymentRetryFlow` | Verifies state machine transitions for orders: cancellation by users, inventory restoration upon cancel, shipping limits, and retrying payment. |
+| [order_payment_test.go](file://...i-love-shopping3/backend/tests/order_payment_test.go) | `TestOrderPayment_RealSuccess`, `TestOrderPayment_RealExpiredCard`, `TestOrderPayment_Idempotence`, `TestOrderPayment_StripeAPIDown_Rollback`, `TestOrderPayment_MismatchedIntent`, `TestOrderPayment_ConcurrentCheckout_LastItem` | Simulates payment flows: successful Stripe intents, expired cards, payment retry, idempotency keys, downstream rollbacks, and checkout race conditions. |
+| [product_dimensions_test.go](file://...i-love-shopping3/backend/tests/product_dimensions_test.go) | `TestProductRepo_DimensionsAndWeights` | Verifies product package details (width, length, height, weight) used in shipping calculations. |
+| [product_model_test.go](file://...i-love-shopping3/backend/tests/product_model_test.go) | `TestProductModel_Properties` | Asserts structural integrity and serialization tags of product models. |
+| [product_repo_test.go](file://...i-love-shopping3/backend/tests/product_repo_test.go) | `TestProductRepo_List` | Verifies SQL database querying logic for listing and retrieving products. |
+| [product_sorting_test.go](file://...i-love-shopping3/backend/tests/product_sorting_test.go) | `TestProductRepo_SortByRating`, `TestProductRepo_SortByRelevance` | Asserts correct ordering of products based on query relevance scores and average ratings. |
+| [rabbitmq_dlq_test.go](file://...i-love-shopping3/backend/tests/rabbitmq_dlq_test.go) | `TestRabbitMQ_DLQ_Routing` | Verifies that consumer processing failures trigger a Nack without requeue and route to the DLQ exchange. |
+| [review_test.go](file://...i-love-shopping3/backend/tests/review_test.go) | `TestReviews_Submission`, `TestReviews_AverageCalculations`, `TestReviews_HelpfulVote` | Validates review entries, rating averages updates, and helpfulness voting logic. |
+| [security_input_validation_test.go](file://...i-love-shopping3/backend/tests/security_input_validation_test.go) | `TestSecurity_InputValidation` | Asserts that input sanitization functions correctly reject or neutralize XSS payloads. |
+| [token_repo_test.go](file://...i-love-shopping3/backend/tests/token_repo_test.go) | `TestTokenRepo_Blacklist` | Verifies the token revocation registry used to implement refresh token rotation and revoke stolen tokens. |
+| [validation_test.go](file://...i-love-shopping3/backend/tests/validation_test.go) | `TestValidation_Email`, `TestValidation_Password`, `TestValidation_CountryCode`, `TestValidation_PostalCode`, `TestValidation_Phone` | Validates regex patterns and domain-specific rules for client input parameters. |

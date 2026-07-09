@@ -4,8 +4,25 @@ import FilterSidebar from '@/components/FilterSidebar';
 import ProductSort from '@/components/ProductSort';
 import { Product, Category } from '@/types';
 import Link from 'next/link';
+import type { Metadata } from 'next';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata(props: {
+  searchParams: Promise<{ q?: string }>;
+}): Promise<Metadata> {
+  const searchParams = await props.searchParams;
+  const q = searchParams.q;
+  const title = q ? `Search: ${q} | I Love Shopping` : 'Products Catalog | I Love Shopping';
+  const finalTitle = title.length > 59 ? `${title.slice(0, 56)}...` : title;
+  const description = q
+    ? `Find the best deals for "${q}" on I Love Shopping. Shop electronics, fashion, and home decor.`
+    : 'Browse our complete catalog of electronics, home decor, and fashion items with special deals and fast shipping.';
+  return {
+    title: finalTitle,
+    description: description,
+  };
+}
 
 export default async function ProductsPage(props: {
   searchParams: Promise<{ 

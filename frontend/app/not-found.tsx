@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Page Not Found | MyStore',
+  title: 'Page Not Found | I Love Shopping',
   description: 'Sorry, the page you are looking for does not exist or has been moved.',
 };
 

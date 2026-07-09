@@ -44,7 +44,7 @@ export default function ForgotPasswordPage() {
         return (
             <div className="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8">
                 <div className="sm:mx-auto sm:w-full sm:max-w-sm text-center">
-                    <h2 className="text-2xl font-bold tracking-tight text-gray-900">Check your email</h2>
+                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Check your email</h1>
                     <p className="mt-4 text-gray-600">
                         If an account exists for <strong>{email}</strong>, we have sent a password reset link.
                     </p>
@@ -61,7 +61,7 @@ export default function ForgotPasswordPage() {
     return (
         <div className="flex min-h-full flex-col justify-center px-6 py-12 lg:px-8">
             <div className="sm:mx-auto sm:w-full sm:max-w-sm text-center">
-                <h2 className="text-2xl font-bold tracking-tight text-gray-900">Reset your password</h2>
+                <h1 className="text-2xl font-bold tracking-tight text-gray-900">Reset your password</h1>
                 <p className="mt-2 text-sm text-gray-600">
                     Enter your email address and we will send you a link to reset your password.
                 </p>
