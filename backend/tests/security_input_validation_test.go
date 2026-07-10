@@ -136,7 +136,8 @@ func TestSecurity_InputValidation(t *testing.T) {
 		orderRepo := repo.NewOrderRepo(pool, []byte("this-is-a-32-byte-encryption-key"))
 		reviewRepo := repo.NewReviewRepo(pool)
 
-		adminSvc := service.NewAdminService(adminRepo, productRepo, categoryRepo, userRepo, orderRepo, reviewRepo, nil)
+		shippingRepo := repo.NewShippingRepo(pool)
+		adminSvc := service.NewAdminService(adminRepo, productRepo, categoryRepo, userRepo, orderRepo, reviewRepo, shippingRepo, nil)
 
 		adminUserID := "test-admin-id"
 

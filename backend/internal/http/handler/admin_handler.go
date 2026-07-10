@@ -320,6 +320,55 @@ func (h *AdminHandler) AssignUserRole(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "user role updated successfully"})
 }
 
+// UpdateUser handles PUT `/api/v1/admin/users/:id`.
+func (h *AdminHandler) UpdateUser(c *gin.Context) {
+	id := c.Param("id")
+	var req struct {
+		Email    string `json:"email" binding:"required,email"`
+		Role     string `json:"role" binding:"required"`
+		IsLocked bool   `json:"is_locked"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	err := h.svc.UpdateUser(ctx, adminUserID, id, req.Email, req.Role, req.IsLocked)
+	if err != nil {
+		if err == domain.ErrNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "user updated successfully"})
+}
+
+// DeleteUser handles DELETE `/api/v1/admin/users/:id`.
+func (h *AdminHandler) DeleteUser(c *gin.Context) {
+	id := c.Param("id")
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	err := h.svc.DeleteUser(ctx, adminUserID, id)
+	if err != nil {
+		if err == domain.ErrNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "user deleted successfully"})
+}
+
+
 // HideReview handles PATCH `/api/v1/admin/reviews/:id/hide`.
 func (h *AdminHandler) HideReview(c *gin.Context) {
 	id := c.Param("id")
@@ -358,6 +407,25 @@ func (h *AdminHandler) ShowReview(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "review shown successfully"})
 }
 
+// DeleteReview handles DELETE `/api/v1/admin/reviews/:id`.
+func (h *AdminHandler) DeleteReview(c *gin.Context) {
+	id := c.Param("id")
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	err := h.svc.DeleteReview(ctx, adminUserID, id)
+	if err != nil {
+		if err == domain.ErrNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "review not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "review deleted successfully"})
+}
+
 // ListAllReviews handles GET `/api/v1/admin/reviews`.
 func (h *AdminHandler) ListAllReviews(c *gin.Context) {
 	ctx := buildRequestContext(c)
@@ -368,4 +436,92 @@ func (h *AdminHandler) ListAllReviews(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, reviews)
 }
+
+// ListShippingMethods handles GET `/api/v1/admin/shipping-methods`.
+func (h *AdminHandler) ListShippingMethods(c *gin.Context) {
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	methods, err := h.svc.ListShippingMethods(ctx, adminUserID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, methods)
+}
+
+// CreateShippingMethod handles POST `/api/v1/admin/shipping-methods`.
+func (h *AdminHandler) CreateShippingMethod(c *gin.Context) {
+	var sm domain.ShippingMethod
+	if err := c.ShouldBindJSON(&sm); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	err := h.svc.CreateShippingMethod(ctx, adminUserID, &sm)
+	if err != nil {
+		if errors.Is(err, service.ErrValidation) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, sm)
+}
+
+// UpdateShippingMethod handles PUT `/api/v1/admin/shipping-methods/:id`.
+func (h *AdminHandler) UpdateShippingMethod(c *gin.Context) {
+	id := c.Param("id")
+	var sm domain.ShippingMethod
+	if err := c.ShouldBindJSON(&sm); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
+		return
+	}
+	sm.ID = id
+
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	err := h.svc.UpdateShippingMethod(ctx, adminUserID, &sm)
+	if err != nil {
+		if err == domain.ErrNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "shipping method not found"})
+			return
+		}
+		if errors.Is(err, service.ErrValidation) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, sm)
+}
+
+// DeleteShippingMethod handles DELETE `/api/v1/admin/shipping-methods/:id`.
+func (h *AdminHandler) DeleteShippingMethod(c *gin.Context) {
+	id := c.Param("id")
+	ctx := buildRequestContext(c)
+	adminUserID := getAdminUserID(c)
+
+	err := h.svc.DeleteShippingMethod(ctx, adminUserID, id)
+	if err != nil {
+		if err == domain.ErrNotFound {
+			c.JSON(http.StatusNotFound, gin.H{"error": "shipping method not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "shipping method deleted successfully"})
+}
+
 

@@ -74,11 +74,12 @@ The platform fully implements robust B2C e-commerce checkout and order processin
    UPDATE products SET stock_qty = stock_qty - $1 WHERE id = $2 AND stock_qty >= $1;
    ```
    This guarantees that simultaneous checkouts never drop inventory below zero, preventing overselling.
-6. **Complete Admin Dashboard Control Panel:** A secure administrative view mapping Products CRUD controls, drag-and-drop CSV/JSON Bulk Import dropper, Orders status manager (SHIPPED/DELIVERED/REFUNDED) with Stripe refund actions, User Role toggles, and a fully searchable Review Moderation panel (hiding/approving customer text comments).
+6. **Complete Admin Dashboard Control Panel:** A secure administrative view mapping Products CRUD controls, drag-and-drop CSV/JSON Bulk Import dropper, Orders status manager (SHIPPED/DELIVERED/REFUNDED) with Stripe refund actions, User Role toggles, a User profile edit/lock/delete modal (supporting real-time session lock kill-switches and account deletions), and a fully searchable Review Moderation panel (hiding/approving customer text comments).
 7. **Self-Service Order Management:** Provides order history tracking, status transitions, self-service cancellations on unprocessed orders (restoring catalog stock atomically), and payment retries for failed transactions.
 8. **Order Filtering & Sorting:** Allows users to filter their order history list by status and sort by placement date (newest first / oldest first) directly within their account dashboard.
 9. **Reliable RabbitMQ Queue Architecture:** Connects to RabbitMQ with a Dead Letter Exchange (`commerce.dlx`) and Dead Letter Queue (`commerce.dlq`) routing failures (e.g. SMTP downtimes) via `Nack(requeue=false)` to ensure no events are lost.
 10. **Automated Verification:** Verified by a suite of 33 tests (Unit, Integration, and Security) covering cart services, pricing calculations, authentication, review moderation listing, and DLQ routing.
+11. **Bulk Catalog Upload:** Admin interface supports uploading structured JSON and CSV files to bulk insert products, verifying schema validations, non-negative stock quantities, positive prices, and category constraints in a single database transaction.
 
 ---
 
@@ -94,7 +95,8 @@ The platform is designed with a **secure-by-default** model to prevent common we
 6. **Two-Factor Authentication (2FA/TOTP):** Users can optionally activate TOTP-based 2FA. The backend generates a QR code and securely encrypts the secret key using the application key.
 7. **Strict Input Validation & Parameterized Queries:** Robust validation of email formats and password complexity is enforced on both the client and server. Database queries are fully parameterized (using pgx placeholders) to eliminate SQL Injection (SQLi) risks.
 8. **Admin RBAC + 2FA Session Checks:** Enforces role-based checks requiring `role: "admin"`. For administrative actions, it requires JWT-embedded `"mfa": true` claims to ensure the specific session has completed 2FA challenge verification. All admin state modifications are logged to `admin_audit_logs` along with context metadata (IP, request trace ID, user agent).
-9. **Local HTTPS & Self-Signed TLS Certificates:** The backend API server enforces encrypted TLS connections (`ListenAndServeTLS`) using self-signed certificates.
+9. **Real-time Session Lock Kill-Switch:** When an admin locks a user account (`is_locked = true`), the backend's `JWTAuth` middleware verifies their status on each request and blocks access immediately.
+10. **Local HTTPS & Self-Signed TLS Certificates:** The backend API server enforces encrypted TLS connections (`ListenAndServeTLS`) using self-signed certificates.
    > [!IMPORTANT]
    > Because the certificates are self-signed for local development, you will see a browser warning (e.g. "Your connection is not private") when first accessing the backend or checking out. You must accept/bypass the warning in your browser to allow local secure API requests.
 
@@ -115,6 +117,7 @@ erDiagram
         boolean is_verified
         boolean totp_enabled
         text totp_secret_encrypted
+        boolean is_locked
         timestamptz created_at
         timestamptz updated_at
     }

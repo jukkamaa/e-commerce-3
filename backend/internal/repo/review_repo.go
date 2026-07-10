@@ -152,6 +152,18 @@ func (r *ReviewRepo) UpdateHidden(ctx context.Context, reviewID string, isHidden
 	return nil
 }
 
+// Delete removes a review by UUID.
+func (r *ReviewRepo) Delete(ctx context.Context, id string) error {
+	res, err := r.pool.Exec(ctx, "DELETE FROM reviews WHERE id = $1", id)
+	if err != nil {
+		return fmt.Errorf("failed to delete review: %w", err)
+	}
+	if res.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 // ListAll retrieves all reviews in the system, including hidden ones, for administrative moderation.
 func (r *ReviewRepo) ListAll(ctx context.Context) ([]domain.Review, error) {
 	query := `

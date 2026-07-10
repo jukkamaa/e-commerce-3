@@ -12,6 +12,7 @@ type User struct {
 	Role            string     `json:"role"`              // System authorization role (e.g., "user", "admin").
 	IsEmailVerified bool       `json:"is_email_verified"` // Status flag indicating if the email has been verified via code.
 	TOTPEnabled     bool       `json:"totp_enabled"`      // Status flag indicating if TOTP-based Two-Factor Authentication (2FA) is active.
+	IsLocked        bool       `json:"is_locked"`         // Status flag indicating if the user account is locked/blocked.
 	CreatedAt       time.Time  `json:"created_at"`        // Timestamp when the user account was registered.
 	UpdatedAt       time.Time  `json:"updated_at"`        // Timestamp when the user account was last modified.
 }

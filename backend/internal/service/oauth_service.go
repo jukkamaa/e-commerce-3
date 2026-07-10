@@ -4,6 +4,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"ecommerce/internal/repo"
 )
@@ -45,12 +46,18 @@ func (s *OAuthService) LoginWithGoogle(
 		if err != nil {
 			return nil, err
 		}
+		if user.IsLocked {
+			return nil, errors.New("user account is locked")
+		}
 		return s.tokens.Issue(ctx, user.ID, user.Role)
 	}
 
 	// 2) Email exists? -> link google to existing user
 	user, err := s.users.GetByEmail(ctx, email)
 	if err == nil {
+		if user.IsLocked {
+			return nil, errors.New("user account is locked")
+		}
 		if err := s.oauth.Create(ctx, user.ID, "google", googleID); err != nil {
 			return nil, err
 		}

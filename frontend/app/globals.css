@@ -41,7 +41,7 @@ a {
 
 @media (prefers-color-scheme: dark) {
   html {
-    color-scheme: white;
+    color-scheme: light;
   }
 }
 
@@ -51,5 +51,6 @@ textarea,
 select {
   background-color: #ffffff;
   border: 1px solid #d1d5db;
+  color: #0a0a0a;
 }
 

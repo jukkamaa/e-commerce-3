@@ -54,6 +54,31 @@ export default function ProductReviews({ productId }: ProductReviewsProps) {
     }
   };
 
+  const handleToggleHide = async (review: Review) => {
+    if (!user || user.role !== 'admin') return;
+    const shouldHide = !review.is_hidden;
+    const url = `/admin/reviews/${review.id}/${shouldHide ? 'hide' : 'show'}`;
+    try {
+      await api.patch(url);
+      fetchReviews();
+    } catch (err) {
+      console.error('Failed to moderate review:', err);
+      alert('Failed to moderate review');
+    }
+  };
+
+  const handleDeleteReview = async (reviewId: string) => {
+    if (!user || user.role !== 'admin') return;
+    if (!confirm('Are you sure you want to permanently delete this review?')) return;
+    try {
+      await api.delete(`/admin/reviews/${reviewId}`);
+      fetchReviews();
+    } catch (err) {
+      console.error('Failed to delete review:', err);
+      alert('Failed to delete review');
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -130,6 +155,24 @@ export default function ProductReviews({ productId }: ProductReviewsProps) {
                   <div className="mt-4 flex items-center justify-between text-xs text-gray-500">
                     <span>By {review.user_email || 'Verified Buyer'}</span>
                     <div className="flex items-center space-x-3">
+                      {user?.role === 'admin' && (
+                        <>
+                          <button
+                            onClick={() => handleToggleHide(review)}
+                            className="text-red-600 hover:text-red-500 font-bold focus:outline-none"
+                          >
+                            {review.is_hidden ? 'Approve' : 'Hide'}
+                          </button>
+                          <span className="text-gray-300">|</span>
+                          <button
+                            onClick={() => handleDeleteReview(review.id)}
+                            className="text-red-600 hover:text-red-500 font-bold focus:outline-none"
+                          >
+                            Delete
+                          </button>
+                          <span className="text-gray-300">|</span>
+                        </>
+                      )}
                       <span>{review.helpful_count} found this helpful</span>
                       <button
                         onClick={() => handleVote(review.id, true)}

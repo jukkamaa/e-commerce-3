@@ -1,0 +1,60 @@
+[
+  {
+    "name": "Wireless Mechanical Keyboard",
+    "description": "Premium 75% layout mechanical keyboard with hot-swappable tactile switches and double-shot PBT keycaps.",
+    "price": "89.99",
+    "stock_qty": 150,
+    "category_id": "c1a2b3c4-d5e6-7f8a-9b0c-1d2e3f4a5b6c",
+    "brand": "KeyQuest",
+    "attributes": {
+      "color": "Carbon Gray",
+      "switches": "Brown Tactile",
+      "connectivity": "2.4GHz Wireless, Bluetooth 5.1, USB-C"
+    },
+    "weight_metric": 0.95,
+    "width_metric": 32.5,
+    "height_metric": 3.8,
+    "depth_metric": 13.8,
+    "weight_imperial": 2.09,
+    "width_imperial": 12.8,
+    "height_imperial": 1.5,
+    "depth_imperial": 5.4,
+    "images": [
+      {
+        "url": "https://example.com/images/keyboard-main.jpg",
+        "is_main": true
+      },
+      {
+        "url": "https://example.com/images/keyboard-backlight.jpg",
+        "is_main": false
+      }
+    ]
+  },
+  {
+    "name": "Ergonomic Office Chair",
+    "description": "High-back mesh office chair with adjustable lumbar support, 3D armrests, and synchro-tilt mechanism.",
+    "price": "249.00",
+    "stock_qty": 45,
+    "category_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+    "brand": "ErgoFlex",
+    "attributes": {
+      "color": "Black",
+      "material": "High-Density Mesh & Nylon",
+      "max_weight_capacity": "300 lbs"
+    },
+    "weight_metric": 18.5,
+    "width_metric": 68.0,
+    "height_metric": 120.0,
+    "depth_metric": 65.0,
+    "weight_imperial": 40.78,
+    "width_imperial": 26.8,
+    "height_imperial": 47.2,
+    "depth_imperial": 25.6,
+    "images": [
+      {
+        "url": "https://example.com/images/chair-front.jpg",
+        "is_main": true
+      }
+    ]
+  }
+]

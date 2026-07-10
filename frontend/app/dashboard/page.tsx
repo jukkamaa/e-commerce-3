@@ -7,7 +7,7 @@ import Link from 'next/link';
 import api from '@/lib/api';
 import { Product, Category, Order, Review, User as FrontendUser } from '@/types';
 
-type Tab = 'products' | 'upload' | 'orders' | 'users' | 'reviews';
+type Tab = 'products' | 'upload' | 'orders' | 'users' | 'reviews' | 'shipping';
 
 export default function DashboardPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -26,6 +26,24 @@ export default function DashboardPage() {
   const [users, setUsers] = useState<FrontendUser[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
 
+  // Shipping Method interface & State
+  interface ShippingMethod {
+    id?: string;
+    name: string;
+    price: string;
+    estimated_days: number;
+    active: boolean;
+  }
+  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
+  const [editingShippingMethod, setEditingShippingMethod] = useState<ShippingMethod | null>(null);
+  const [shippingForm, setShippingForm] = useState<ShippingMethod>({
+    name: '',
+    price: '0.00',
+    estimated_days: 1,
+    active: true,
+  });
+  const [showShippingModal, setShowShippingModal] = useState(false);
+
   // Product Form State
   const [showProductModal, setShowProductModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -40,6 +58,15 @@ export default function DashboardPage() {
     width_metric: 10,
     height_metric: 10,
     depth_metric: 10,
+  });
+
+  // User Form State
+  const [showUserModal, setShowUserModal] = useState(false);
+  const [editingUser, setEditingUser] = useState<FrontendUser | null>(null);
+  const [userForm, setUserForm] = useState({
+    email: '',
+    role: '',
+    is_locked: false,
   });
 
   // Bulk Upload State
@@ -84,6 +111,8 @@ export default function DashboardPage() {
       fetchUsers();
     } else if (activeTab === 'reviews') {
       fetchReviews();
+    } else if (activeTab === 'shipping') {
+      fetchShippingMethods();
     }
   }, [activeTab, adminUser]);
 
@@ -130,6 +159,15 @@ export default function DashboardPage() {
       setReviews(data || []);
     } catch (err: any) {
       setErrorMsg('Failed to fetch reviews: ' + (err.response?.data?.error || err.message));
+    }
+  };
+
+  const fetchShippingMethods = async () => {
+    try {
+      const { data } = await api.get('/admin/shipping-methods');
+      setShippingMethods(data || []);
+    } catch (err: any) {
+      setErrorMsg('Failed to fetch shipping methods: ' + (err.response?.data?.error || err.message));
     }
   };
 
@@ -287,7 +325,7 @@ export default function DashboardPage() {
   };
 
   // User Role actions
-  const handleRoleChange = async (userId: string, currentRole: string) => {
+	const handleRoleChange = async (userId: string, currentRole: string) => {
     const nextRole = currentRole === 'admin' ? 'user' : 'admin';
     if (!confirm(`Switch this user role to ${nextRole}?`)) return;
     setErrorMsg('');
@@ -300,6 +338,52 @@ export default function DashboardPage() {
       setErrorMsg('Failed to adjust user role: ' + (err.response?.data?.error || err.message));
     }
   };
+
+  const handleEditUserClick = (u: FrontendUser) => {
+    setEditingUser(u);
+    setUserForm({
+      email: u.email,
+      role: u.role,
+      is_locked: !!u.is_locked,
+    });
+    setShowUserModal(true);
+  };
+
+  const handleUserFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      await api.put(`/admin/users/${editingUser.id}`, userForm);
+      setSuccessMsg('User details updated successfully.');
+      setShowUserModal(false);
+      setEditingUser(null);
+      fetchUsers();
+    } catch (err: any) {
+      setErrorMsg('Failed to update user details: ' + (err.response?.data?.error || err.message));
+    }
+  };
+
+  const handleDeleteUserClick = async (userId: string, email: string) => {
+    if (user && user.id === userId) {
+      alert("Self-protection check: You cannot delete your own admin account.");
+      return;
+    }
+    if (!confirm(`Are you absolutely sure you want to permanently delete user "${email}"?\nThis action cannot be undone and will purge their account.`)) {
+      return;
+    }
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      await api.delete(`/admin/users/${userId}`);
+      setSuccessMsg('User account permanently deleted.');
+      fetchUsers();
+    } catch (err: any) {
+      setErrorMsg('Failed to delete user: ' + (err.response?.data?.error || err.message));
+    }
+  };
+
 
   // Review Moderation actions
   const handleToggleReviewHide = async (r: Review) => {
@@ -314,6 +398,82 @@ export default function DashboardPage() {
       fetchReviews();
     } catch (err: any) {
       setErrorMsg('Failed to moderate review: ' + (err.response?.data?.error || err.message));
+    }
+  };
+
+  const handleDeleteReview = async (id: string) => {
+    if (!confirm("Are you sure you want to permanently delete this review?")) return;
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      await api.delete(`/admin/reviews/${id}`);
+      setSuccessMsg("Review permanently deleted.");
+      fetchReviews();
+    } catch (err: any) {
+      setErrorMsg('Failed to delete review: ' + (err.response?.data?.error || err.message));
+    }
+  };
+
+  // Shipping Methods CRUD actions
+  const handleOpenAddShippingMethod = () => {
+    setEditingShippingMethod(null);
+    setShippingForm({
+      name: '',
+      price: '0.00',
+      estimated_days: 3,
+      active: true,
+    });
+    setShowShippingModal(true);
+  };
+
+  const handleOpenEditShippingMethod = (sm: ShippingMethod) => {
+    setEditingShippingMethod(sm);
+    setShippingForm({
+      name: sm.name,
+      price: sm.price,
+      estimated_days: sm.estimated_days,
+      active: sm.active,
+    });
+    setShowShippingModal(true);
+  };
+
+  const handleSaveShippingMethod = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setSuccessMsg('');
+
+    const payload = {
+      name: shippingForm.name,
+      price: shippingForm.price,
+      estimated_days: Number(shippingForm.estimated_days),
+      active: shippingForm.active,
+    };
+
+    try {
+      if (editingShippingMethod) {
+        await api.put(`/admin/shipping-methods/${editingShippingMethod.id}`, payload);
+        setSuccessMsg("Shipping method updated successfully!");
+      } else {
+        await api.post('/admin/shipping-methods', payload);
+        setSuccessMsg("Shipping method created successfully!");
+      }
+      setShowShippingModal(false);
+      fetchShippingMethods();
+    } catch (err: any) {
+      setErrorMsg('Failed to save shipping method: ' + (err.response?.data?.error || err.message));
+    }
+  };
+
+  const handleDeleteShippingMethod = async (id: string, name: string) => {
+    if (!confirm(`Are you sure you want to permanently delete the shipping method "${name}"?`)) return;
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      await api.delete(`/admin/shipping-methods/${id}`);
+      setSuccessMsg("Shipping method deleted successfully.");
+      fetchShippingMethods();
+    } catch (err: any) {
+      setErrorMsg('Failed to delete shipping method: ' + (err.response?.data?.error || err.message));
     }
   };
 
@@ -357,6 +517,7 @@ export default function DashboardPage() {
               { id: 'orders', label: '🧾 Orders Manager', desc: 'Track sales & handle refunds' },
               { id: 'users', label: '👥 User Roles', desc: 'Modify RBAC access layers' },
               { id: 'reviews', label: '💬 Moderation', desc: 'Filter customer ratings' },
+              { id: 'shipping', label: '🚚 Shipping Methods', desc: 'Manage delivery rates & options' },
             ].map((t) => (
               <button
                 key={t.id}
@@ -601,6 +762,7 @@ export default function DashboardPage() {
                       <th className="px-6 py-3.5">Email address</th>
                       <th className="px-6 py-3.5 text-center">Role State</th>
                       <th className="px-6 py-3.5 text-center">Security (2FA)</th>
+                      <th className="px-6 py-3.5 text-center">Lock Status</th>
                       <th className="px-6 py-3.5 text-center">Actions</th>
                     </tr>
                   </thead>
@@ -620,13 +782,34 @@ export default function DashboardPage() {
                           {u.totp_enabled ? '🔐 Active' : '🔓 Inactive'}
                         </td>
                         <td className="px-6 py-4 text-center">
-                          <button
-                            onClick={() => handleRoleChange(u.id, u.role)}
-                            className="text-xs text-blue-600 hover:text-blue-800 font-bold focus:underline"
-                            aria-label={`Toggle role for ${u.email}`}
-                          >
-                            Toggle Role
-                          </button>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            u.is_locked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'
+                          }`}>
+                            {u.is_locked ? 'LOCKED 🚫' : 'ACTIVE ✓'}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-center space-x-3">
+                          {user && user.id === u.id ? (
+                            <span className="text-2xs text-gray-400 font-bold italic">Self Account (Protected)</span>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => handleEditUserClick(u)}
+                                className="text-xs text-blue-600 hover:text-blue-800 font-bold focus:underline cursor-pointer"
+                                aria-label={`Edit settings for ${u.email}`}
+                              >
+                                Edit Settings
+                              </button>
+                              <span className="text-gray-300">|</span>
+                              <button
+                                onClick={() => handleDeleteUserClick(u.id, u.email)}
+                                className="text-xs text-red-650 hover:text-red-800 font-bold focus:underline cursor-pointer"
+                                aria-label={`Permanently delete ${u.email}`}
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -686,12 +869,94 @@ export default function DashboardPage() {
                               : 'bg-red-50 hover:bg-red-100 text-red-600 border-red-200'
                           }`}
                         >
-                          {r.is_hidden ? 'Approve Review' : 'Hide Review'}
+                          {r.is_hidden ? 'Approve' : 'Hide'}
+                        </button>
+                        <button
+                          onClick={() => handleDeleteReview(r.id)}
+                          className="text-xs font-bold py-1.5 px-3.5 rounded-lg border bg-white hover:bg-red-50 text-red-600 border-red-200 transition"
+                        >
+                          Delete
                         </button>
                       </div>
                     </div>
                   ))
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: SHIPPING METHODS MANAGER PANEL */}
+          {activeTab === 'shipping' && (
+            <div className="space-y-6">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h2 className="text-xl font-extrabold text-gray-900">Shipping Methods & Rates</h2>
+                  <p className="text-xs text-gray-500 mt-1">Configure available carriers, estimated delivery ranges, and prices.</p>
+                </div>
+                <button
+                  onClick={handleOpenAddShippingMethod}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2.5 px-4 rounded-lg transition shadow-2xs"
+                >
+                  + Add Shipping Method
+                </button>
+              </div>
+
+              <div className="overflow-x-auto border border-gray-150 rounded-lg">
+                <table className="min-w-full divide-y divide-gray-200 text-left text-xs text-gray-700">
+                  <thead className="bg-gray-50 font-bold text-gray-900 uppercase tracking-wider">
+                    <tr>
+                      <th className="px-6 py-3.5">Carrier / Method</th>
+                      <th className="px-6 py-3.5 text-right">Price</th>
+                      <th className="px-6 py-3.5 text-center">Estimated Days</th>
+                      <th className="px-6 py-3.5 text-center">Status</th>
+                      <th className="px-6 py-3.5 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200 bg-white">
+                    {shippingMethods.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-6 py-10 text-center text-gray-400 font-bold">
+                          No shipping methods found.
+                        </td>
+                      </tr>
+                    ) : (
+                      shippingMethods.map((sm) => (
+                        <tr key={sm.id} className="hover:bg-gray-50/50">
+                          <td className="px-6 py-4 font-semibold text-gray-900 text-sm">
+                            {sm.name}
+                          </td>
+                          <td className="px-6 py-4 text-right font-extrabold text-gray-900">
+                            {new Intl.NumberFormat('fi-FI', { style: 'currency', currency: 'EUR' }).format(parseFloat(sm.price))}
+                          </td>
+                          <td className="px-6 py-4 text-center font-medium text-gray-600">
+                            {sm.estimated_days} {sm.estimated_days === 1 ? 'day' : 'days'}
+                          </td>
+                          <td className="px-6 py-4 text-center">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              sm.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                            }`}>
+                              {sm.active ? 'Active' : 'Inactive'}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-center space-x-2">
+                            <button
+                              onClick={() => handleOpenEditShippingMethod(sm)}
+                              className="text-blue-600 hover:text-blue-800 font-bold focus:underline"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => sm.id && handleDeleteShippingMethod(sm.id, sm.name)}
+                              className="text-red-600 hover:text-red-800 font-bold focus:underline"
+                            >
+                              Delete
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
@@ -837,6 +1102,178 @@ export default function DashboardPage() {
                   <button
                     type="button"
                     onClick={() => setShowProductModal(false)}
+                    className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold text-xs py-2 px-5 rounded-lg transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2 px-5 rounded-lg transition"
+                  >
+                    Save Changes
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT USER POPUP OVERLAY */}
+      {showUserModal && (
+        <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+          <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            {/* Backdrop */}
+            <div className="fixed inset-0 bg-black/60 transition-opacity" onClick={() => setShowUserModal(false)} />
+
+            {/* Centering element */}
+            <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+            <div className="inline-block align-middle bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full">
+              <form onSubmit={handleUserFormSubmit} className="p-6 sm:p-8 space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900">
+                    Edit User Profile Settings
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-1">Modify account authorization levels and active lock states.</p>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-gray-400 mb-1.5">
+                      Email Address *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={userForm.email}
+                      onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                      className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500 bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-gray-400 mb-1.5">
+                      Authorization Access Role *
+                    </label>
+                    <select
+                      value={userForm.role}
+                      onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
+                      className="block w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:border-blue-500 focus:ring-blue-500 bg-white"
+                    >
+                      <option value="user">USER</option>
+                      <option value="admin">ADMIN</option>
+                      <option value="support">SUPPORT</option>
+                      <option value="sales">SALES</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center space-x-3 pt-2">
+                    <input
+                      type="checkbox"
+                      id="is_locked"
+                      checked={userForm.is_locked}
+                      onChange={(e) => setUserForm({ ...userForm, is_locked: e.target.checked })}
+                      className="h-4.5 w-4.5 rounded-sm border-gray-300 text-red-600 focus:ring-red-500 cursor-pointer"
+                    />
+                    <label htmlFor="is_locked" className="text-sm font-semibold text-gray-900 cursor-pointer">
+                      Administrative Lock Account 🚫
+                    </label>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 border-t border-gray-150 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowUserModal(false)}
+                    className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold text-xs py-2 px-5 rounded-lg transition"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2 px-5 rounded-lg transition"
+                  >
+                    Save Changes
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ADD / EDIT SHIPPING METHOD POPUP OVERLAY */}
+      {showShippingModal && (
+        <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+          <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            {/* Backdrop */}
+            <div className="fixed inset-0 bg-black/60 transition-opacity" onClick={() => setShowShippingModal(false)} />
+
+            {/* Centering element */}
+            <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+            <div className="inline-block align-middle bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-md sm:w-full">
+              <form onSubmit={handleSaveShippingMethod} className="p-6 sm:p-8 space-y-6">
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900">
+                    {editingShippingMethod ? `Edit Shipping Method: ${editingShippingMethod.name}` : 'Create New Shipping Method'}
+                  </h3>
+                </div>
+
+                <div className="space-y-4 text-xs text-gray-700 font-semibold font-sans">
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">Carrier / Method Name *</label>
+                    <input
+                      type="text"
+                      required
+                      value={shippingForm.name}
+                      onChange={(e) => setShippingForm({ ...shippingForm, name: e.target.value })}
+                      placeholder="DHL Express"
+                      className="w-full rounded-md border-gray-300 py-1.5 px-3 focus:ring-blue-500 focus:border-blue-500 text-gray-900 border border-gray-300 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">Price (€) *</label>
+                    <input
+                      type="text"
+                      required
+                      value={shippingForm.price}
+                      onChange={(e) => setShippingForm({ ...shippingForm, price: e.target.value })}
+                      placeholder="9.90"
+                      className="w-full rounded-md border-gray-300 py-1.5 px-3 focus:ring-blue-500 focus:border-blue-500 text-gray-900 border border-gray-300 font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">Estimated Days *</label>
+                    <input
+                      type="number"
+                      required
+                      min={1}
+                      value={shippingForm.estimated_days}
+                      onChange={(e) => setShippingForm({ ...shippingForm, estimated_days: Number(e.target.value) })}
+                      className="w-full rounded-md border-gray-300 py-1.5 px-3 focus:ring-blue-500 focus:border-blue-500 text-gray-900 border border-gray-300 font-medium"
+                    />
+                  </div>
+
+                  <div className="flex items-center space-x-3 pt-2">
+                    <input
+                      type="checkbox"
+                      id="shipping_active"
+                      checked={shippingForm.active}
+                      onChange={(e) => setShippingForm({ ...shippingForm, active: e.target.checked })}
+                      className="h-4.5 w-4.5 rounded-sm border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    />
+                    <label htmlFor="shipping_active" className="text-sm font-semibold text-gray-900 cursor-pointer">
+                      Active (Visible to users at checkout)
+                    </label>
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-3 border-t border-gray-150 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowShippingModal(false)}
                     className="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 font-bold text-xs py-2 px-5 rounded-lg transition"
                   >
                     Cancel

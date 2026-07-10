@@ -50,6 +50,7 @@ export interface User {
     email: string;          // User email address.
     role: string;           // Authorization role (e.g. "user", "admin").
     totp_enabled?: boolean; // Flag indicating if Two-Factor Authentication (MFA) is active.
+    is_locked?: boolean;    // Flag indicating if the account has been administrative locked.
     first_name?: string;    // User first name.
     last_name?: string;     // User last name.
 }

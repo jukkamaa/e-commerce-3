@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time" // Token expiry durations.
 
@@ -97,6 +98,10 @@ func (s *AuthService) Login(ctx context.Context, email string, password string) 
 	u, err := s.users.GetByEmail(ctx, email)
 	if err != nil {
 		return nil, ErrInvalidCredentials // Prevent account enumeration by returning a generic error.
+	}
+
+	if u.IsLocked {
+		return nil, errors.New("user account is locked")
 	}
 
 	// If password_hash is nil, user might be OAuth-only (no password set).
@@ -236,6 +241,10 @@ func (s *AuthService) Refresh(ctx context.Context, rawRefreshToken string) (*Aut
 	u, err := s.users.GetByID(ctx, tokenRecord.UserID)
 	if err != nil {
 		return nil, err
+	}
+
+	if u.IsLocked {
+		return nil, errors.New("user account is locked")
 	}
 
 	// 5. Issue new tokens.
@@ -414,6 +423,10 @@ func (s *AuthService) VerifyMFA(ctx context.Context, mfaToken string, code strin
 	u, err := s.users.GetByID(ctx, userID)
 	if err != nil {
 		return nil, err
+	}
+
+	if u.IsLocked {
+		return nil, errors.New("user account is locked")
 	}
 
 	encryptedSecret, enabled, err := s.users.GetTOTPState(ctx, userID)
