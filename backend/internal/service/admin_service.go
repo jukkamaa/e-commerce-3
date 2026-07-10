@@ -25,6 +25,7 @@ type AdminService struct {
 	userRepo     *repo.UserRepo
 	orderRepo    *repo.OrderRepo
 	reviewRepo   *repo.ReviewRepo
+	shippingRepo *repo.ShippingRepo
 	eventBus     queue.EventBus
 }
 
@@ -36,6 +37,7 @@ func NewAdminService(
 	userRepo *repo.UserRepo,
 	orderRepo *repo.OrderRepo,
 	reviewRepo *repo.ReviewRepo,
+	shippingRepo *repo.ShippingRepo,
 	eventBus queue.EventBus,
 ) *AdminService {
 	return &AdminService{
@@ -45,6 +47,7 @@ func NewAdminService(
 		userRepo:     userRepo,
 		orderRepo:    orderRepo,
 		reviewRepo:   reviewRepo,
+		shippingRepo: shippingRepo,
 		eventBus:     eventBus,
 	}
 }
@@ -565,3 +568,77 @@ func parseCSV(reader io.Reader) ([]domain.Product, error) {
 	}
 	return products, nil
 }
+
+// ListShippingMethods lists all shipping methods.
+func (s *AdminService) ListShippingMethods(ctx context.Context, adminUserID string) ([]*domain.ShippingMethod, error) {
+	return s.shippingRepo.ListAll(ctx)
+}
+
+// CreateShippingMethod creates a new shipping method and logs it.
+func (s *AdminService) CreateShippingMethod(ctx context.Context, adminUserID string, sm *domain.ShippingMethod) error {
+	if sm.Name == "" {
+		return fmt.Errorf("%w: name cannot be empty", ErrValidation)
+	}
+	price, err := strconv.ParseFloat(sm.Price, 64)
+	if err != nil || price < 0 {
+		return fmt.Errorf("%w: price must be non-negative and valid numeric format", ErrValidation)
+	}
+	if sm.EstimatedDays <= 0 {
+		return fmt.Errorf("%w: estimated days must be greater than 0", ErrValidation)
+	}
+
+	err = s.shippingRepo.Create(ctx, sm)
+	if err != nil {
+		return err
+	}
+	afterBytes, _ := json.Marshal(sm)
+	s.writeAuditLog(ctx, adminUserID, "shipping_method.create", "shipping_method", &sm.ID, nil, afterBytes)
+	return nil
+}
+
+// UpdateShippingMethod updates a shipping method.
+func (s *AdminService) UpdateShippingMethod(ctx context.Context, adminUserID string, sm *domain.ShippingMethod) error {
+	if sm.Name == "" {
+		return fmt.Errorf("%w: name cannot be empty", ErrValidation)
+	}
+	price, err := strconv.ParseFloat(sm.Price, 64)
+	if err != nil || price < 0 {
+		return fmt.Errorf("%w: price must be non-negative and valid numeric format", ErrValidation)
+	}
+	if sm.EstimatedDays <= 0 {
+		return fmt.Errorf("%w: estimated days must be greater than 0", ErrValidation)
+	}
+
+	beforeSm, err := s.shippingRepo.GetByID(ctx, sm.ID)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(beforeSm)
+
+	err = s.shippingRepo.Update(ctx, sm)
+	if err != nil {
+		return err
+	}
+
+	afterBytes, _ := json.Marshal(sm)
+	s.writeAuditLog(ctx, adminUserID, "shipping_method.update", "shipping_method", &sm.ID, beforeBytes, afterBytes)
+	return nil
+}
+
+// DeleteShippingMethod deletes a shipping method.
+func (s *AdminService) DeleteShippingMethod(ctx context.Context, adminUserID string, id string) error {
+	beforeSm, err := s.shippingRepo.GetByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	beforeBytes, _ := json.Marshal(beforeSm)
+
+	err = s.shippingRepo.Delete(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	s.writeAuditLog(ctx, adminUserID, "shipping_method.delete", "shipping_method", &id, beforeBytes, nil)
+	return nil
+}
+

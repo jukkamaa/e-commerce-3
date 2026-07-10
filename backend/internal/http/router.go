@@ -113,7 +113,7 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	mailService := service.NewMailService(cfg)
 	orderService := service.NewOrderService(orderRepo, paymentRepo, cartRepo, productRepo, shippingRepo, cfg, eventBus, mailService)
 	reviewService := service.NewReviewService(reviewRepo)
-	adminService := service.NewAdminService(adminRepo, productRepo, categoryRepo, userRepo, orderRepo, reviewRepo, eventBus)
+	adminService := service.NewAdminService(adminRepo, productRepo, categoryRepo, userRepo, orderRepo, reviewRepo, shippingRepo, eventBus)
 
 	// Start background worker to clean up expired/abandoned unpaid orders, only in non-testing environments.
 	if cfg.AppEnv != "test" {
@@ -265,6 +265,12 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 			admin.POST("/categories", adminHandler.CreateCategory)
 			admin.PUT("/categories/:id", adminHandler.UpdateCategory)
 			admin.DELETE("/categories/:id", adminHandler.DeleteCategory)
+
+			// Shipping Methods CRUD
+			admin.GET("/shipping-methods", adminHandler.ListShippingMethods)
+			admin.POST("/shipping-methods", adminHandler.CreateShippingMethod)
+			admin.PUT("/shipping-methods/:id", adminHandler.UpdateShippingMethod)
+			admin.DELETE("/shipping-methods/:id", adminHandler.DeleteShippingMethod)
 
 			// Orders management & refunds
 			admin.GET("/orders", adminHandler.ListOrders)
