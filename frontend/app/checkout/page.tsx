@@ -62,6 +62,14 @@ export default function CheckoutPage() {
     // Card details state
     const [paymentSuccess, setPaymentSuccess] = useState(false);
     const [createdOrderId, setCreatedOrderId] = useState("");
+    const [finalizedOrder, setFinalizedOrder] = useState<{
+        items: any[];
+        subtotal: string;
+        shippingTotal: string;
+        taxTotal: string;
+        grandTotal: string;
+        estimatedDeliveryDate: string;
+    } | null>(null);
     const [selectedMethod, setSelectedMethod] = useState<ShippingMethod | null>(null);
     const [shippingLoading, setShippingLoading] = useState(false);
 
@@ -282,21 +290,91 @@ export default function CheckoutPage() {
 
     if (paymentSuccess) {
         return (
-            <div className="max-w-3xl mx-auto px-4 py-24 text-center">
-                <div className="bg-white rounded-2xl border border-gray-150 shadow-xl p-8 md:p-12 space-y-6">
-                    <div className="h-16 w-16 bg-green-50 text-green-600 rounded-full flex items-center justify-center mx-auto text-3xl font-extrabold animate-bounce">
-                        ✓
-                    </div>
-                    <div className="space-y-2">
-                        <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Thank You for Your Order!</h1>
-                        <p className="text-gray-500 text-sm">Your payment has been processed successfully via Stripe Test Mode Simulation.</p>
-                        <div className="inline-block bg-gray-50 rounded-lg px-4 py-2 border border-gray-100 mt-2">
-                            <p className="text-xs text-blue-600 font-bold">Order ID: <span className="font-mono text-gray-800">{createdOrderId}</span></p>
+            <div className="max-w-3xl mx-auto px-4 py-16">
+                <div className="bg-white rounded-2xl border border-gray-150 shadow-xl p-8 md:p-12 space-y-8">
+                    <div className="text-center space-y-4">
+                        <div className="h-16 w-16 bg-green-50 text-green-600 rounded-full flex items-center justify-center mx-auto text-3xl font-extrabold animate-bounce">
+                            ✓
+                        </div>
+                        <div className="space-y-2">
+                            <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Thank You for Your Order!</h1>
+                            <p className="text-gray-500 text-sm">Your payment has been processed successfully via Stripe Test Mode Simulation.</p>
+                            <div className="inline-block bg-gray-50 rounded-lg px-4 py-2 border border-gray-100 mt-2">
+                                <p className="text-xs text-blue-600 font-bold">Order ID: <span className="font-mono text-gray-800">{createdOrderId}</span></p>
+                            </div>
                         </div>
                     </div>
-                    <div className="border-t border-gray-100 pt-6">
+
+                    {finalizedOrder && (
+                        <div className="border-t border-gray-150 pt-6 space-y-6">
+                            {/* Estimated Delivery block */}
+                            <div className="bg-blue-50 border border-blue-100 rounded-xl p-5 flex items-start space-x-3">
+                                <span className="text-2xl mt-0.5">🚚</span>
+                                <div>
+                                    <h3 className="text-sm font-bold text-blue-900">Estimated Delivery Date</h3>
+                                    <p className="text-sm text-blue-800 font-semibold mt-1">
+                                        {finalizedOrder.estimatedDeliveryDate}
+                                    </p>
+                                    <p className="text-xs text-blue-600 mt-0.5">Your package is being prepared for dispatch.</p>
+                                </div>
+                            </div>
+
+                            {/* Order Summary list */}
+                            <div className="space-y-4">
+                                <h3 className="text-base font-bold text-gray-900">Order Summary</h3>
+                                <div className="border border-gray-150 rounded-xl overflow-hidden divide-y divide-gray-100 bg-white">
+                                    {finalizedOrder.items.map((item) => {
+                                        const formattedPriceEach = new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR" }).format(parseFloat(item.unit_price));
+                                        const formattedItemSubtotal = new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR" }).format(parseFloat(item.subtotal));
+                                        return (
+                                            <div key={item.id} className="p-4 flex justify-between items-center text-sm">
+                                                <div className="flex items-center space-x-3">
+                                                    <div className="w-12 h-12 bg-gray-55 rounded overflow-hidden flex-shrink-0 border border-gray-100">
+                                                        <img
+                                                            src={item.thumbnail_url || "/mockups/placeholder-product.webp"}
+                                                            alt={item.product_name}
+                                                            className="w-full h-full object-cover"
+                                                            onError={(e) => { e.currentTarget.src = "/mockups/placeholder-product.webp"; }}
+                                                        />
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="font-bold text-gray-900 line-clamp-1">{item.product_name}</h4>
+                                                        <p className="text-xs text-gray-500 font-medium">Qty: {item.qty} &times; {formattedPriceEach}</p>
+                                                    </div>
+                                                </div>
+                                                <span className="font-extrabold text-gray-900">{formattedItemSubtotal}</span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Totals Section */}
+                            <div className="bg-gray-50/50 border border-gray-100 rounded-xl p-5 space-y-3 text-sm">
+                                <div className="flex justify-between font-medium text-gray-600">
+                                    <span>Subtotal</span>
+                                    <span>{new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR" }).format(parseFloat(finalizedOrder.subtotal))}</span>
+                                </div>
+                                <div className="flex justify-between font-medium text-gray-600">
+                                    <span>Shipping</span>
+                                    <span>{new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR" }).format(parseFloat(finalizedOrder.shippingTotal))}</span>
+                                </div>
+                                <div className="flex justify-between font-medium text-gray-600">
+                                    <span>Est. VAT (24%)</span>
+                                    <span>{new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR" }).format(parseFloat(finalizedOrder.taxTotal))}</span>
+                                </div>
+                                <div className="flex justify-between font-extrabold text-base text-gray-900 border-t border-gray-200 pt-3">
+                                    <span>Grand Total</span>
+                                    <span className="text-blue-600">{new Intl.NumberFormat("fi-FI", { style: "currency", currency: "EUR" }).format(parseFloat(finalizedOrder.grandTotal))}</span>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="border-t border-gray-100 pt-6 text-center">
                         <p className="text-xs text-gray-400">An email confirmation and tracking details have been sent to <strong>{email}</strong>.</p>
                     </div>
+
                     <div className="pt-4 flex justify-center gap-4">
                         <Link href="/products" className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 px-6 rounded-lg text-sm shadow-sm transition">
                             Continue Shopping
@@ -773,6 +851,8 @@ export default function CheckoutPage() {
                                             billingPostalCode={billingPostalCode}
                                             billingCountry={billingCountry}
                                             billingPhone={billingPhone}
+                                            cart={cart}
+                                            setFinalizedOrder={setFinalizedOrder}
                                         />
                                     </Elements>
                                 </div>
@@ -911,6 +991,8 @@ interface StripePaymentFormProps {
     billingPostalCode: string;
     billingCountry: string;
     billingPhone: string;
+    cart: any;
+    setFinalizedOrder: (val: any) => void;
 }
 
 function StripePaymentForm({
@@ -936,7 +1018,9 @@ function StripePaymentForm({
     billingRegion,
     billingPostalCode,
     billingCountry,
-    billingPhone
+    billingPhone,
+    cart,
+    setFinalizedOrder
 }: StripePaymentFormProps) {
     const stripe = useStripe();
     const elements = useElements();
@@ -1041,6 +1125,25 @@ function StripePaymentForm({
                     payment_intent_id: paymentIntent.id,
                     status: "success",
                 }, { headers });
+
+                const deliveryDate = new Date();
+                const days = selectedMethod?.estimated_days || 3;
+                deliveryDate.setDate(deliveryDate.getDate() + days);
+                const formattedDeliveryDate = deliveryDate.toLocaleDateString("fi-FI", {
+                    weekday: 'long',
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric'
+                });
+
+                setFinalizedOrder({
+                    items: cart?.items || [],
+                    subtotal: cart?.total_price || "0.00",
+                    shippingTotal: selectedMethod?.price || "0.00",
+                    taxTotal: (parseFloat(cart?.total_price || "0.00") * 0.24).toFixed(2),
+                    grandTotal: grandTotal.toFixed(2),
+                    estimatedDeliveryDate: formattedDeliveryDate,
+                });
                 
                 setPaymentSuccess(true);
                 clearCartLocal();
