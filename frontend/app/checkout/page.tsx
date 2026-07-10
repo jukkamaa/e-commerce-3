@@ -8,6 +8,7 @@ import api from "@/lib/api";
 import { generateTraceparent } from "@/lib/telemetry";
 import { Address, ShippingMethod } from "@/types";
 import Link from "next/link";
+import Image from "next/image";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements, CardElement, useStripe, useElements } from "@stripe/react-stripe-js";
 
@@ -329,12 +330,13 @@ export default function CheckoutPage() {
                                         return (
                                             <div key={item.id} className="p-4 flex justify-between items-center text-sm">
                                                 <div className="flex items-center space-x-3">
-                                                    <div className="w-12 h-12 bg-gray-55 rounded overflow-hidden flex-shrink-0 border border-gray-100">
-                                                        <img
+                                                    <div className="w-12 h-12 bg-gray-55 rounded overflow-hidden flex-shrink-0 border border-gray-100 relative">
+                                                        <Image
                                                             src={item.thumbnail_url || "/mockups/placeholder-product.webp"}
-                                                            alt={item.product_name}
-                                                            className="w-full h-full object-cover"
-                                                            onError={(e) => { e.currentTarget.src = "/mockups/placeholder-product.webp"; }}
+                                                            alt={item.product_name || "Product image"}
+                                                            fill
+                                                            sizes="48px"
+                                                            className="object-cover"
                                                         />
                                                     </div>
                                                     <div>
@@ -807,8 +809,14 @@ export default function CheckoutPage() {
                                     {cart?.items.map((item) => (
                                         <div key={item.id} className="p-4 flex justify-between items-center text-sm">
                                             <div className="flex items-center space-x-3">
-                                                <div className="w-10 h-10 bg-gray-100 rounded overflow-hidden flex-shrink-0">
-                                                    <img src={item.thumbnail_url || "/mockups/placeholder-product.webp"} alt={item.product_name} className="w-full h-full object-cover" />
+                                                <div className="w-10 h-10 bg-gray-100 rounded overflow-hidden flex-shrink-0 relative">
+                                                    <Image
+                                                        src={item.thumbnail_url || "/mockups/placeholder-product.webp"}
+                                                        alt={item.product_name || "Product image"}
+                                                        fill
+                                                        sizes="40px"
+                                                        className="object-cover"
+                                                    />
                                                 </div>
                                                 <div>
                                                     <h4 className="font-semibold text-gray-900 line-clamp-1">{item.product_name}</h4>
