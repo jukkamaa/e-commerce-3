@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS carts (
 CREATE TABLE IF NOT EXISTS cart_items (
   id uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
   cart_id uuid NOT NULL REFERENCES carts(id) ON DELETE CASCADE,
-  product_id uuid NOT NULL REFERENCES products(id),
+  product_id uuid NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   qty int NOT NULL CHECK (qty > 0),
   unit_price numeric(12,2) NOT NULL CHECK (unit_price >= 0),
   created_at timestamptz NOT NULL DEFAULT now(),

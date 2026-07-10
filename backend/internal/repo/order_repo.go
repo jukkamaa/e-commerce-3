@@ -428,5 +428,15 @@ func (r *OrderRepo) ListAll(ctx context.Context) ([]domain.Order, error) {
 	return orders, rows.Err()
 }
 
+// GetUserEmailByID retrieves a user's email address by their UUID.
+func (r *OrderRepo) GetUserEmailByID(ctx context.Context, userID string) (string, error) {
+	var email string
+	err := r.pool.QueryRow(ctx, "SELECT email FROM users WHERE id = $1", userID).Scan(&email)
+	if err != nil {
+		return "", fmt.Errorf("failed to select user email: %w", err)
+	}
+	return email, nil
+}
+
 
 

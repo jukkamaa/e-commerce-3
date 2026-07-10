@@ -500,6 +500,8 @@ To perform large-scale load testing and synthetic traffic simulation that covers
 
 The simulation runs inside a dockerized k6 container and is fully configurable.
 
+> Please note that the backend enforces IP-based rate limiting of 50 requests/second (with a burst limit of 100) per IP. If the tests are run in a way that exceeds this limit (e.g. from multiple terminals or machines), the tests may fail due to rate limiting.
+
 ### 1. Prerequisites & Safeguard
 To prevent Google reCAPTCHA from blocking or slowing down high-volume simulated registrations, the simulation runner will automatically:
 1. Back up your `.env` to `.env.bak`.
@@ -532,6 +534,14 @@ Available arguments:
 * `-r` or `--review-prob`: Probability of a VU submitting a review after buying (0.0 to 1.0) (Default: `1.0` - always review)
 
 All submitted reviews will contain a randomized rating (1-5 stars) and randomized 32-character strings for the review title and comment body.
+
+⚙️ **Suggested Configurations (Staying Under 50 RPS)**
+| Simulation Goal | Virtual Users (--vus) | Sleep Interval (--sleep) | Estimated RPS | Example Command |
+| :--- | :--- | :--- | :--- | :--- |
+| Max concurrent users | 150 | 4.5 | ~46 reqs/s | ./additional_tests/run_simulation.sh --vus 150 --sleep 4.5 --duration 10m |
+| Balanced (Recommended) | 30 | 1.0 | ~41 reqs/s | ./additional_tests/run_simulation.sh --vus 30 --sleep 1.0 --duration 10m |
+| Rapid Iterations | 15 | 0.5 | ~40 reqs/s | ./additional_tests/run_simulation.sh --vus 15 --sleep 0.5 --duration 10m |
+
 
 ### 3. Observing Metrics in Grafana
 While the simulation is running, open Grafana at `http://localhost:3002` (credentials: `admin/admin`):

@@ -69,6 +69,14 @@ func (s *OrderService) CreateOrder(
 	var err error
 	if userID != nil && *userID != "" {
 		cart, err = s.cartRepo.GetCartByUserID(ctx, *userID)
+		// Resolve email for authenticated user if not provided in the request
+		if email == "" {
+			fetchedEmail, err := s.orderRepo.GetUserEmailByID(ctx, *userID)
+			if err != nil {
+				return nil, "", fmt.Errorf("failed to retrieve user email for order: %w", err)
+			}
+			email = fetchedEmail
+		}
 	} else if cartToken != nil && *cartToken != "" {
 		cart, err = s.cartRepo.GetCartByToken(ctx, *cartToken)
 	} else {
