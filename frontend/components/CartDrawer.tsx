@@ -3,6 +3,7 @@
 import { useCart } from '@/context/CartContext';
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
+import Image from 'next/image';
 
 export default function CartDrawer() {
   const { cart, isDrawerOpen, setIsDrawerOpen, updateItem, removeItem } = useCart();
@@ -116,11 +117,13 @@ export default function CartDrawer() {
 
                   return (
                     <div key={item.id} className="pt-4 first:pt-0 flex items-start space-x-4">
-                      <div className="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 border border-gray-150">
-                        <img
+                      <div className="w-16 h-16 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 border border-gray-150 relative">
+                        <Image
                           src={item.thumbnail_url || '/mockups/placeholder-product.webp'}
                           alt={item.product_name || 'Product image'}
-                          className="w-full h-full object-cover"
+                          fill
+                          sizes="64px"
+                          className="object-cover"
                         />
                       </div>
                       <div className="flex-1 min-w-0">

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Product } from '@/types';
+import Image from 'next/image';
 
 interface ProductCardProps {
   product: Product;
@@ -23,12 +24,13 @@ export default function ProductCard({ product, viewMode = 'grid' }: ProductCardP
     return (
       <div className="group relative border p-5 rounded-xl hover:shadow-md transition bg-white flex flex-col sm:flex-row gap-6 items-start sm:items-center">
         {/* Product Image left */}
-        <div className="w-full sm:w-48 h-48 flex-shrink-0 overflow-hidden rounded-lg bg-gray-100 border border-gray-150">
-          <img
+        <div className="w-full sm:w-48 h-48 flex-shrink-0 overflow-hidden rounded-lg bg-gray-100 border border-gray-150 relative">
+          <Image
             src={imageSrc}
             alt={product.name}
-            className="h-full w-full object-cover object-center group-hover:scale-102 transition-transform duration-200"
-            onError={(e) => { e.currentTarget.src = '/mockups/placeholder-product.webp'; }}
+            fill
+            sizes="(max-width: 640px) 100vw, 192px"
+            className="object-cover object-center group-hover:scale-102 transition-transform duration-200"
           />
         </div>
 
@@ -80,11 +82,12 @@ export default function ProductCard({ product, viewMode = 'grid' }: ProductCardP
     <div className="group relative border p-4 rounded-xl hover:shadow-md transition-shadow bg-white flex flex-col justify-between">
       <div>
         <div className="aspect-square w-full overflow-hidden rounded-lg bg-gray-100 border border-gray-150 relative">
-          <img
+          <Image
             src={imageSrc}
             alt={product.name}
-            className="h-full w-full object-cover object-center group-hover:scale-102 transition-transform duration-200"
-            onError={(e) => { e.currentTarget.src = '/mockups/placeholder-product.webp'; }}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 250px"
+            className="object-cover object-center group-hover:scale-102 transition-transform duration-200"
           />
         </div>
 

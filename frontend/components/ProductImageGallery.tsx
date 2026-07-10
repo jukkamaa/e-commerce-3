@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ProductImage } from '@/types';
+import Image from 'next/image';
 
 interface ProductImageGalleryProps {
   images?: ProductImage[];
@@ -20,12 +21,14 @@ export default function ProductImageGallery({ images = [], name }: ProductImageG
   return (
     <div className="flex flex-col space-y-4">
       {/* Main product display */}
-      <div className="aspect-square w-full rounded-xl bg-gray-150 overflow-hidden border border-gray-200">
-        <img
+      <div className="aspect-square w-full rounded-xl bg-gray-150 overflow-hidden border border-gray-200 relative">
+        <Image
           src={mainImageSrc}
           alt={`Main view: ${name}`}
-          className="h-full w-full object-cover object-center transition duration-300"
-          onError={(e) => { e.currentTarget.src = fallbackUrl; }}
+          fill
+          sizes="(max-width: 1024px) 100vw, 600px"
+          priority
+          className="object-cover object-center transition duration-300"
         />
       </div>
 
@@ -44,18 +47,19 @@ export default function ProductImageGallery({ images = [], name }: ProductImageG
                 key={img.id || idx}
                 type="button"
                 onClick={() => setActiveIdx(idx)}
-                className={`w-16 h-16 rounded-md overflow-hidden bg-gray-100 border-2 transition focus:outline-none focus:ring-2 focus:ring-blue-500 flex-shrink-0 ${
+                className={`w-16 h-16 rounded-md overflow-hidden bg-gray-100 border-2 transition focus:outline-none focus:ring-2 focus:ring-blue-500 flex-shrink-0 relative ${
                   isSelected ? 'border-blue-600 ring-2 ring-blue-100' : 'border-gray-200 hover:border-gray-400'
                 }`}
                 aria-label={`Show view ${idx + 1} of ${name}`}
                 aria-current={isSelected ? 'true' : undefined}
                 role="listitem"
               >
-                <img
+                <Image
                   src={imgSrc}
                   alt={`Thumbnail ${idx + 1} of ${name}`}
-                  className="w-full h-full object-cover"
-                  onError={(e) => { e.currentTarget.src = fallbackUrl; }}
+                  fill
+                  sizes="64px"
+                  className="object-cover"
                 />
               </button>
             );

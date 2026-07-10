@@ -3,6 +3,7 @@
 import { useCart } from "@/context/CartContext";
 import Link from "next/link";
 import { Product } from "@/types";
+import Image from "next/image";
 
 export default function CartPage() {
     const { cart, isLoading, updateItem, removeItem, addItem } = useCart();
@@ -78,11 +79,13 @@ export default function CartPage() {
                                 return (
                                     <div key={item.id} className="p-6 flex items-start sm:items-center justify-between flex-col sm:flex-row gap-4">
                                         <div className="flex items-center space-x-4">
-                                            <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
-                                                <img
+                                            <div className="w-20 h-20 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0 relative">
+                                                <Image
                                                     src={item.thumbnail_url || "/mockups/placeholder-product.webp"}
                                                     alt={item.product_name || "Product image"}
-                                                    className="w-full h-full object-cover"
+                                                    fill
+                                                    sizes="80px"
+                                                    className="object-cover"
                                                 />
                                             </div>
                                             <div>
@@ -143,11 +146,13 @@ export default function CartPage() {
                                         return (
                                             <div key={product.id} className="bg-white rounded-lg p-4 border border-gray-150 flex items-center justify-between gap-4">
                                                 <div className="flex items-center space-x-3">
-                                                    <div className="w-12 h-12 bg-gray-100 rounded overflow-hidden flex-shrink-0">
-                                                        <img
+                                                    <div className="w-12 h-12 bg-gray-100 rounded overflow-hidden flex-shrink-0 relative">
+                                                        <Image
                                                             src={product.images?.[0]?.url || "/mockups/placeholder-product.webp"}
                                                             alt={product.name}
-                                                            className="w-full h-full object-cover"
+                                                            fill
+                                                            sizes="48px"
+                                                            className="object-cover"
                                                         />
                                                     </div>
                                                     <div>
