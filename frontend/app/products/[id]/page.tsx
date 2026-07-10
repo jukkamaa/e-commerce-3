@@ -9,6 +9,7 @@ import AddToCartButton from '@/components/AddToCartButton';
 import StarRating from '@/components/StarRating';
 import ProductReviews from '@/components/ProductReviews';
 import ProductImageGallery from '@/components/ProductImageGallery';
+import ProductCard from '@/components/ProductCard';
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -25,6 +26,37 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   }
 
   const product: Product = await res.json();
+
+  // Fetch related products (same category)
+  let relatedProducts: Product[] = [];
+  if (product.category_id) {
+    try {
+      const relatedRes = await apiFetch(`/products?category_id=${product.category_id}`, { cache: 'no-store' });
+      if (relatedRes.ok) {
+        const data = await relatedRes.json();
+        relatedProducts = (data.items || []).filter((p: Product) => p.id !== product.id).slice(0, 4);
+      }
+    } catch (err) {
+      console.error("Failed to fetch related products:", err);
+    }
+  }
+
+  // Fallback to top products if fewer than 4 items are found
+  if (relatedProducts.length < 4) {
+    try {
+      const fallbackRes = await apiFetch(`/products`, { cache: 'no-store' });
+      if (fallbackRes.ok) {
+        const data = await fallbackRes.json();
+        const fallbackItems = (data.items || []).filter((p: Product) => 
+          p.id !== product.id && 
+          !relatedProducts.some(rp => rp.id === p.id)
+        );
+        relatedProducts = [...relatedProducts, ...fallbackItems].slice(0, 4);
+      }
+    } catch (err) {
+      console.error("Failed to fetch fallback products:", err);
+    }
+  }
 
   // Price formatting
   const formattedPrice = new Intl.NumberFormat('fi-FI', {
@@ -114,6 +146,18 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
       {/* Product Reviews section */}
       <ProductReviews productId={product.id} />
+
+      {/* Related Products Section */}
+      {relatedProducts.length > 0 && (
+        <section className="mt-16 border-t border-gray-200 pt-10">
+          <h2 className="text-2xl font-bold tracking-tight text-gray-900 mb-8">Related Products</h2>
+          <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4 xl:gap-x-8">
+            {relatedProducts.map((p) => (
+              <ProductCard key={p.id} product={p} viewMode="grid" />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
