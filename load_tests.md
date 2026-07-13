@@ -44,76 +44,84 @@ That is visible when you look at median values has increased significally.
 > Trying to hit Stripe sandbox limit. Critical amount is somewhere ~310 virtual users where time respond time goes above 5 sec.
 
 **With 100 users**
+
 ```bash
-    checks_total.......: 14573  116.829566/s
-    checks_succeeded...: 98.05% 14289 out of 14573
-    checks_failed......: 1.94%  284 out of 14573
+ ./additional_tests/run_simulation.sh --vus 100 --sleep 1.0 --buy-prob 1.0 --duration 2m
+
+
+    checks_total.......: 14401  119.00187/s
+    checks_succeeded...: 97.88% 14096 out of 14401
+    checks_failed......: 2.11%  305 out of 14401
 
     ✓ products list returned 200
     ✓ shipping methods returned 200
     ✓ registration successful
     ✓ added product to cart
     ✗ order created
-      ↳  95% — ✓ 1813 / ✗ 91
+      ↳  94% — ✓ 1781 / ✗ 109
     ✗ stripe payment intent confirmed
-      ↳  89% — ✓ 1620 / ✗ 193
+      ↳  88% — ✓ 1585 / ✗ 196
     ✓ order status transitioned to PAID
     ✓ review submitted successfully
 
     HTTP
-    http_req_duration..............: avg=210.3ms  min=86.78µs med=48.61ms max=1.78s p(90)=967.96ms p(95)=1.04s
-      { expected_response:true }...: avg=208.51ms min=86.78µs med=24.21ms max=1.78s p(90)=973.39ms p(95)=1.04s
-    http_req_failed................: 1.94%  284 out of 14573
-    http_reqs......................: 14573  116.829566/s
+    http_req_duration..............: avg=216.18ms min=58.46µs med=48.88ms max=1.95s p(90)=1s    p(95)=1.08s
+      { expected_response:true }...: avg=213.43ms min=58.46µs med=13.43ms max=1.95s p(90)=1.01s p(95)=1.08s
+    http_req_failed................: 2.11%  305 out of 14401
+    http_reqs......................: 14401  119.00187/s
 ```
 
 
 **With 250**
 ```bash
-    checks_total.......: 34057  278.485595/s
-    checks_succeeded...: 90.53% 30833 out of 34057
-    checks_failed......: 9.46%  3224 out of 34057
+ ./additional_tests/run_simulation.sh --vus 250 --sleep 1.0 --buy-prob 1.0 --duration 2m
+
+    checks_total.......: 34213  279.985477/s
+    checks_succeeded...: 90.57% 30988 out of 34213
+    checks_failed......: 9.42%  3225 out of 34213
 
     ✓ products list returned 200
     ✓ shipping methods returned 200
     ✓ registration successful
     ✓ added product to cart
     ✗ order created
-      ↳  53% — ✓ 2871 / ✗ 2505
+      ↳  51% — ✓ 2779 / ✗ 2633
     ✗ stripe payment intent confirmed
-      ↳  75% — ✓ 2154 / ✗ 717
-    ✗ order status transitioned to PAID
-      ↳  99% — ✓ 2152 / ✗ 2
+      ↳  78% — ✓ 2187 / ✗ 592
+    ✓ order status transitioned to PAID
     ✓ review submitted successfully
 
     HTTP
-    http_req_duration..............: avg=199.13ms min=46.58µs med=56.28ms max=2.3s  p(90)=476.1ms  p(95)=1.03s
-      { expected_response:true }...: avg=188.63ms min=46.58µs med=49.49ms max=2.3s  p(90)=469.84ms p(95)=1.05s
-    http_req_failed................: 9.46%  3224 out of 34057
-    http_reqs......................: 34057  278.485595/s
+    http_req_duration..............: avg=195.87ms min=22.81µs med=54.51ms max=1.91s p(90)=521.85ms p(95)=1.03s
+      { expected_response:true }...: avg=183.12ms min=22.81µs med=20.06ms max=1.91s p(90)=501.44ms p(95)=1.04s
+    http_req_failed................: 9.42%  3225 out of 34213
+    http_reqs......................: 34213  279.985477/s
 ```
 
-**With 320**
+**With 400**
 ```bash
-    checks_total.......: 40019  318.188875/s
-    checks_succeeded...: 88.26% 35322 out of 40019
-    checks_failed......: 11.73% 4697 out of 40019
+ ./additional_tests/run_simulation.sh --vus 400 --sleep 1.0 --buy-prob 1.0 --duration 2m
+
+    checks_total.......: 41969  281.495042/s
+    checks_succeeded...: 86.98% 36506 out of 41969
+    checks_failed......: 13.01% 5463 out of 41969
 
     ✓ products list returned 200
     ✓ shipping methods returned 200
     ✓ registration successful
     ✓ added product to cart
     ✗ order created
-      ↳  43% — ✓ 2898 / ✗ 3745
+      ↳  39% — ✓ 2827 / ✗ 4312
     ✗ stripe payment intent confirmed
-      ↳  67% — ✓ 1960 / ✗ 938
+      ↳  61% — ✓ 1740 / ✗ 1087
     ✗ order status transitioned to PAID
-      ↳  99% — ✓ 1946 / ✗ 14
-    ✓ review submitted successfully
+      ↳  98% — ✓ 1707 / ✗ 33
+    ✗ review submitted successfully
+      ↳  98% — ✓ 1676 / ✗ 31
 
     HTTP
-    http_req_duration..............: avg=251.71ms min=0s      med=151.22ms max=5.51s  p(90)=560.39ms p(95)=976.68ms
-      { expected_response:true }...: avg=217.36ms min=101.8µs med=55.93ms  max=5.51s  p(90)=540.57ms p(95)=969.94ms
-    http_req_failed................: 11.73% 4697 out of 40019
-    http_reqs......................: 40019  318.188875/s
+    http_req_duration..............: avg=358.54ms min=0s      med=181.15ms max=15s    p(90)=755.78ms p(95)=1.05s 
+      { expected_response:true }...: avg=267.25ms min=41.24µs med=83.28ms  max=10.03s p(90)=708.56ms p(95)=1.02s 
+    http_req_failed................: 13.01% 5463 out of 41969
+    http_reqs......................: 41969  281.495042/s
 ```

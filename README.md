@@ -9,6 +9,11 @@ A secure, high-performance, and fully observable Business-to-Consumer (B2C) e-co
 
 ## 📌 Table of Contents
 
+- [🚀 Getting Started (Setup Instructions)](#-getting-started-setup-instructions)
+  - [1. Prerequisites](#1-prerequisites)
+  - [2. Environment Configuration](#2-environment-configuration)
+  - [3. Running the Stack](#3-running-the-stack)
+  - [4. Direct Access & Ports](#4-direct-access--ports)
 - [🏗️ Tech Stack & Architecture](#-tech-stack--architecture)
   - [Backend (Go API)](#backend-go-api)
   - [Frontend (Next.js)](#frontend-nextjs)
@@ -20,11 +25,6 @@ A secure, high-performance, and fully observable Business-to-Consumer (B2C) e-co
   - [RabbitMQ Topology Design](#rabbitmq-topology-design)
   - [Asynchronous Event Routing Flow](#asynchronous-event-routing-flow)
   - [Dead Letter Queue (DLQ) Fallback](#dead-letter-queue-dlq-fallback)
-- [🚀 Getting Started (Setup Instructions)](#-getting-started-setup-instructions)
-  - [1. Prerequisites](#1-prerequisites)
-  - [2. Environment Configuration](#2-environment-configuration)
-  - [3. Running the Stack](#3-running-the-stack)
-  - [4. Direct Access & Ports](#4-direct-access--ports)
 - [🛠️ Database Administration & Utilities](#-database-administration--utilities)
   - [Accessing the Database CLI](#accessing-the-database-cli)
   - [Seeding Catalog Data manually](#seeding-catalog-data-manually)
@@ -36,6 +36,56 @@ A secure, high-performance, and fully observable Business-to-Consumer (B2C) e-co
   - [Migration Compatibility Check](#migration-compatibility-check)
   - [Local Safe Deployment & Tag Rotation](#local-safe-deployment--tag-rotation)
   - [Simulating a Failed Deployment and Rollback](#simulating-a-failed-deployment-and-rollback)
+
+---
+
+## 🚀 Getting Started (Setup Instructions)
+
+### 1. Prerequisites
+Ensure you have the following installed on your host system:
+* **Docker** & **Docker Compose**
+* **Go 1.25** (Optional, for host-level unit testing)
+* **Node.js 20+** (Optional, for local frontend experiments)
+
+### 2. Environment Configuration
+The project loads configurations from a `.env` file located in the root directory. A template has been configured with local development defaults:
+* Host database port mapping: `5432` (default PostgreSQL port).
+* External reCAPTCHA keys (configured for standard localhost testing).
+* **Local Wildcard DNS (nip.io):** To test features like Google OAuth on a local network or multiple devices, a valid domain name is required (Google OAuth redirect URIs do not support bare local IP addresses). The configuration uses `<IP>.nip.io` (e.g., `192.168.1.12.nip.io`) which automatically maps to your local IP address. This allows seamless OAuth callbacks and mobile testing on the same Wi-Fi without manual `/etc/hosts` changes.
+
+### 3. Running the Stack
+Launch the application and its sidecars directly using Docker Compose:
+
+```bash
+# Start all containers in detached mode and build images
+docker compose up --build -d
+```
+
+To shut down the stack:
+```bash
+# Stop containers
+docker compose stop
+
+# Stop and remove containers and network
+docker compose down
+```
+
+### 4. Direct Access & Ports
+Once the containers are running, you can access the components at the following local URIs:
+
+   > [!IMPORTANT]
+   > Because the certificates are self-signed for local development, you will see a browser warning (e.g. "Your connection is not private") when first accessing the backend or checking out. You must accept/bypass the warning in your browser to allow local secure API requests.
+   I recommend to visit `http://localhost:8080` to easily accept the warning.
+
+| Service | Local Address | Description |
+| :--- | :--- | :--- |
+| **Frontend UI** | `http://localhost:3000` | E-commerce storefront client (Next.js) |
+| **API Backend** | `https://localhost:8080` | Go REST API backend (`/healthz` for healthcheck, self-signed TLS warning) |
+| **Mailpit UI** | `http://localhost:8025` | Mock inbox capturing SMTP emails (e.g. password resets) |
+| **Grafana** | `http://localhost:3002` | Metrics/logs dashboard (default credentials: `admin/admin` skip pswd change) Check dashboards to see visuals. |
+| **Prometheus** | `http://localhost:9090` | Relational metrics scraping interface |
+| **Loki** | `http://localhost:3100` | Log management API |
+| **Tempo** | `http://localhost:3200` | Trace visualization API |
 
 ---
 
@@ -398,52 +448,6 @@ flowchart LR
 
 ---
 
-## 🚀 Getting Started (Setup Instructions)
-
-### 1. Prerequisites
-Ensure you have the following installed on your host system:
-* **Docker** & **Docker Compose**
-* **Go 1.25** (Optional, for host-level unit testing)
-* **Node.js 20+** (Optional, for local frontend experiments)
-
-### 2. Environment Configuration
-The project loads configurations from a `.env` file located in the root directory. A template has been configured with local development defaults:
-* Host database port mapping: `5432` (default PostgreSQL port).
-* External reCAPTCHA keys (configured for standard localhost testing).
-* **Local Wildcard DNS (nip.io):** To test features like Google OAuth on a local network or multiple devices, a valid domain name is required (Google OAuth redirect URIs do not support bare local IP addresses). The configuration uses `<IP>.nip.io` (e.g., `192.168.1.12.nip.io`) which automatically maps to your local IP address. This allows seamless OAuth callbacks and mobile testing on the same Wi-Fi without manual `/etc/hosts` changes.
-
-### 3. Running the Stack
-Launch the application and its sidecars directly using Docker Compose:
-
-```bash
-# Start all containers in detached mode and build images
-docker compose up --build -d
-```
-
-To shut down the stack:
-```bash
-# Stop containers
-docker compose stop
-
-# Stop and remove containers and network
-docker compose down
-```
-
-### 4. Direct Access & Ports
-Once the containers are running, you can access the components at the following local URIs:
-
-| Service | Local Address | Description |
-| :--- | :--- | :--- |
-| **Frontend UI** | `http://localhost:3000` | E-commerce storefront client (Next.js) |
-| **API Backend** | `https://localhost:8080` | Go REST API backend (`/healthz` for healthcheck, self-signed TLS warning) |
-| **Mailpit UI** | `http://localhost:8025` | Mock inbox capturing SMTP emails (e.g. password resets) |
-| **Grafana** | `http://localhost:3002` | Metrics/logs dashboard (default credentials: `admin/admin` skip pswd change) Check dashboards to see visuals. |
-| **Prometheus** | `http://localhost:9090` | Relational metrics scraping interface |
-| **Loki** | `http://localhost:3100` | Log management API |
-| **Tempo** | `http://localhost:3200` | Trace visualization API |
-
----
-
 ## 🛠️ Database Administration & Utilities
 
 ### Accessing the Database CLI
@@ -501,8 +505,10 @@ To perform large-scale load testing and synthetic traffic simulation that covers
 
 The simulation runs inside a dockerized k6 container and is fully configurable.
 
-> Please note that the backend enforces IP-based rate limiting of 50 requests/second (with a burst limit of 100) per IP. If the tests are run in a way that exceeds this limit (e.g. from multiple terminals or machines), the tests may fail due to rate limiting. This can be adjusted for higher at router.go line 177.
+> [!IMPORTANT]
+> Please note that the backend enforces IP-based rate limiting of 50 requests/second (with a burst limit of 100) per IP. If the tests are run in a way that exceeds this limit (e.g. from multiple terminals or machines), the tests may fail due to rate limiting. This can be adjusted for higher at `router.go` line 177.
 
+> [!IMPORTANT]
 > Stripe sandbox limitations: Stripe has limit of ~25 req/sec. Hitting this will cause HTTP 429 error and in backend it will occur HTTP 500.
 
 ### 1. Prerequisites & Safeguard
@@ -545,6 +551,20 @@ All submitted reviews will contain a randomized rating (1-5 stars) and randomize
 | Balanced (Recommended) | 30 | 1.0 | ~41 reqs/s | ./additional_tests/run_simulation.sh --vus 30 --sleep 1.0 --duration 10m |
 | Rapid Iterations | 15 | 0.5 | ~40 reqs/s | ./additional_tests/run_simulation.sh --vus 15 --sleep 0.5 --duration 10m |
 
+⚙️ **If rate limit is increased you can try these configurations**
+> You can change rate limit in `router.go` line 177.
+
+These are designed to test application limits (5 second response time limit).
+
+Without Stripe pays (response time **~4,27s**):
+```bash
+./additional_tests/run_simulation.sh --vus 1000 --sleep 1.0 --duration 2m --buy-prob 0.0 --review-prob 0.0
+```
+
+With Stripe ()
+```bash
+ ./additional_tests/run_simulation.sh --vus 320 --sleep 1.0 --buy-prob 1.0 --duration 2m
+ ```
 
 ### 3. Observing Metrics in Grafana
 While the simulation is running, open Grafana at `http://localhost:3002` (credentials: `admin/admin`):
