@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
 import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -54,14 +55,15 @@ export default function RootLayout({
   return (
     <html lang="en">
       {/* Lisätään fonttimuuttujat ja antialiased-luokka bodyyn */}
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gray-50 min-h-screen`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gray-50 min-h-screen flex flex-col`}>
         <AuthProvider>
           <CartProvider>
             {/* Nyt myös Navbar tietää, onko käyttäjä kirjautunut sisään! */}
             <Navbar />
-            <main>
+            <main className="flex-grow">
               {children}
             </main>
+            <Footer />
           </CartProvider>
         </AuthProvider>
       </body>
