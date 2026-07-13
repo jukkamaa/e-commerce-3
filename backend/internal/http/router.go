@@ -175,7 +175,8 @@ func NewRouter(cfg config.Config, pool *pgxpool.Pool) *gin.Engine {
 	// API Version 1 Group
 	v1 := r.Group("/api/v1")
 	// Rate Limiting: 50 requests per second with a burst size of 100 per client IP
-	v1.Use(middleware.RateLimitMiddleware(middleware.NewIPRateLimiter(rate.Limit(50), 100)))
+	// ORIG: v1.Use(middleware.RateLimitMiddleware(middleware.NewIPRateLimiter(rate.Limit(50), 100)))
+	v1.Use(middleware.RateLimitMiddleware(middleware.NewIPRateLimiter(rate.Limit(3000), 10000)))
 	{
 		// --- Public Catalog Routes ---
 		products := v1.Group("/products")

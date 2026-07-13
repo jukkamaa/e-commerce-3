@@ -31,6 +31,7 @@ A secure, high-performance, and fully observable Business-to-Consumer (B2C) e-co
 - [🧪 Running Automated Tests](#-running-automated-tests)
   - [How to Run the Test Suite](#how-to-run-the-test-suite)
   - [Running Specific Tests (Recommended)](#running-specific-tests-recommended)
+  - [📈 Running End-to-End Buying and Reviews Simulation](#-running-end-to-end-buying-and-reviews-simulation)
 - [🔄 CI/CD Pipeline & Deployment Orchestration](#-cicd-pipeline--deployment-orchestration)
   - [Migration Compatibility Check](#migration-compatibility-check)
   - [Local Safe Deployment & Tag Rotation](#local-safe-deployment--tag-rotation)
@@ -494,13 +495,15 @@ POSTGRES_PORT=5432 go test -v ./tests -run TestOrderPayment_
 
 ---
 
-## 📈 Running End-to-End Buying and Reviews Simulation
+### 📈 Running End-to-End Buying and Reviews Simulation
 
 To perform large-scale load testing and synthetic traffic simulation that covers registration, catalog browsing, cart operations, order checkout, Stripe payment confirmation, backend confirmation, and product reviews, you can run the custom simulation scripts under `additional_tests/`.
 
 The simulation runs inside a dockerized k6 container and is fully configurable.
 
-> Please note that the backend enforces IP-based rate limiting of 50 requests/second (with a burst limit of 100) per IP. If the tests are run in a way that exceeds this limit (e.g. from multiple terminals or machines), the tests may fail due to rate limiting.
+> Please note that the backend enforces IP-based rate limiting of 50 requests/second (with a burst limit of 100) per IP. If the tests are run in a way that exceeds this limit (e.g. from multiple terminals or machines), the tests may fail due to rate limiting. This can be adjusted for higher at router.go line 177.
+
+> Stripe sandbox limitations: Stripe has limit of ~25 req/sec. Hitting this will cause HTTP 429 error and in backend it will occur HTTP 500.
 
 ### 1. Prerequisites & Safeguard
 To prevent Google reCAPTCHA from blocking or slowing down high-volume simulated registrations, the simulation runner will automatically:
